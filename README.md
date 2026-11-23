@@ -1,29 +1,20 @@
-# xsystem4 · Rance10 原生移植 fork
+# xsystem4 · Rance10 原生移植（SDL2 时代归档）
 
-[nunuhara/xsystem4](https://github.com/nunuhara/xsystem4) 的下游 fork：让《ランス10》
-在 Linux / Android 上**原生**运行，不走 proot / 转译层。上游是 AliceSoft System4 引擎的
-类 Unix 开源实现（C + SDL2 + OpenGL）。Rance10 用 **AIN v12** 字节码，在值表示、
-接口派发、泛型容器、存档格式上都有上游未覆盖的语义，本 fork 用字节码与存档文件
-逐条取证补齐。目标交付 arm64 APK（验收设备 realme RMX3700），当前在 Linux 桌面推进。
+让《ランス10》在 Linux / Android 上**原生**运行，不走 proot / 转译层。
+引擎骨架源自 AliceSoft System4 的开源类 Unix 实现（C + SDL2 + OpenGL，GPL-2.0）。
+Rance10 用 **AIN v12** 字节码，在值表示、接口派发、泛型容器、存档格式上都有
+上游未覆盖的语义，这些由本项目用反汇编与存档文件逐条取证补齐。
 
-![第一章 ADV 实机画面](docs/screenshots/ch01-adv.png)
-
-> **第一章开场剧情已经在 Linux 原生构建上跑通。** 上面这张是**未经修图的实机画面**
-> （Xvfb 内 `import -window` 抓的 1920×1080 原始帧，缩放到 1280×720 入库）：
-> 背景随剧情从「世界地图」切到「宇宙船／通道」，立绘、名牌、消息窗口、
-> 任务信息面板与 SKIP 按钮全部按预期渲染。
->
-> 之前这里卡了很久：地图那几张 CG 一直盖在新的背景上。根因是 AIN 把**全屏情报地图**
-> （`AdvInfoMapCg`）和 ADV 窗口放进了同一层，收起时只关「地图层」，于是永远关不掉；
-> 现在在背景换图时按「根部件」整组收起（`D317`，见 `docs/` 台账与 `../TECH_DEBT.md`）。
->
-> 说明：这是**桌面 x86_64 构建**的画面，arm64 APK 尚未交付；战斗部分仍在攻。
+> **本仓库记录的是 SDL2 时代的移植过程，只读归档。**
+> 当前主线仓库是同级的 [`xsystem4-sdl3/`](../xsystem4-sdl3)（SDL3 后端）。
 
 > **本仓库不维护项目状态。**
-> 现状 / 阶段 / 卡点 / 必读契约 / 技术债的**唯一信息源**是工作区根
-> `../README.md` 与 `../TECH_DEBT.md` —— 它们在 git 仓库之外，单独 clone 本仓库时拿不到。
-> 本文件只回答「这个仓库是什么、怎么构建、边界在哪」，其余按下方文档地图找。
-> 开关数 / HLL 覆盖率 / 基线 KPI 等数字以 `docs/STATS.md` 为准（脚本生成，禁止手写）。
+> 现状 / 阶段 / 卡点 / 必读契约的**唯一信息源**是
+> [`xsystem4-sdl3/docs/STATUS.md`](../xsystem4-sdl3/docs/STATUS.md)；
+> 未结技术债与已清零索引在
+> [`xsystem4-sdl3/docs/TECH_DEBT.md`](../xsystem4-sdl3/docs/TECH_DEBT.md)。
+> 两份都在主线仓库的 git 里（有版本控制），本文件不复述、只给链接。
+> 开关数 / HLL 覆盖率 / 基线 KPI 等数字以主线仓库的 `docs/STATS.md` 为准（脚本生成，禁止手写）。
 
 ## 获取源码
 
@@ -76,10 +67,12 @@ Core Layer = `vm.c` / `page.c` / `heap.c` / `ffi.c` / `pal.c` 及对应头文件
 
 | 分支 | 用途 |
 |---|---|
-| `main` | 远端交付基线（单提交，历史已扁平化）；`git push origin $(git rev-parse public-baseline):main` |
-| `public-baseline` | 本地单提交基线指针 |
-| `rance10-native` | 开发分支，完整移植历史；日常提交与推送都在这里 |
-| `upstream` | 上游基线，仅用于对照 |
+| `main` | 远端交付基线（单提交，历史已扁平化） |
+| `public-baseline` | 单提交基线指针 |
+| `rance10-native` | 完整移植历史（只读，SDL2 时代） |
+| `upstream` | 历史遗留的上游快照（只读，不再同步） |
+
+分支只描述归档结构；**日常开发在 `xsystem4-sdl3/`**，不在本仓库。
 
 ## 内容边界
 
@@ -93,13 +86,13 @@ Core Layer = `vm.c` / `page.c` / `heap.c` / `ffi.c` / `pal.c` 及对应头文件
 
 ## 文档地图（四层信息架构，每类信息只有一个源）
 
-> ① 入口＝会话必读（**状态在仓库外**）｜② 工作流＝攻当前卡点｜③ 知识＝查字典｜④ 生成＝脚本维护。
-> 完整分层见工作区根 `../README.md` §6。
+> ① 入口＝会话必读（**状态在主线仓库 `xsystem4-sdl3/` 的 git 内**）｜② 工作流＝攻当前卡点｜③ 知识＝查字典｜④ 生成＝脚本维护。
+> 完整分层见 [`xsystem4-sdl3/docs/STATUS.md`](../xsystem4-sdl3/docs/STATUS.md) §6。
 
 | 层 | 想知道 | 唯一源 |
 |---|---|---|
-| ① 入口 | 现状 / 阶段 / 卡点 / 必读契约 / 纪律 | `../README.md`（仓库外，工作区根） |
-| ① 入口 | 未结技术债 / 已清零索引 | `../TECH_DEBT.md`（仓库外，工作区根） |
+| ① 入口 | 现状 / 阶段 / 卡点 / 必读契约 / 纪律 | [`xsystem4-sdl3/docs/STATUS.md`](../xsystem4-sdl3/docs/STATUS.md)（主线仓库 git 内） |
+| ① 入口 | 未结技术债 / 已清零索引 | [`xsystem4-sdl3/docs/TECH_DEBT.md`](../xsystem4-sdl3/docs/TECH_DEBT.md)（主线仓库 git 内） |
 | ① 入口 | 仓库定位 / 构建 / 门禁 / 分支 | 本文件（**不写状态**） |
 | ② 工作流 | 假设台账 / 变更影响面清单 | `docs/HYPOTHESES.md` / `docs/IMPACT.md` |
 | ② 工作流 | **第一章 121 个 HLL 的 L2/L3 达标计划与台账** | `docs/HLL-L3.md`（台账块由 `hll_hotness.py --emit` 生成） |
@@ -118,8 +111,10 @@ Core Layer = `vm.c` / `page.c` / `heap.c` / `ffi.c` / `pal.c` 及对应头文件
 > **单一信息源规则**：任何当前状态、数字、契约、配置**只在上表对应的那一份里定义**；
 > 其它文档需要引用时只能写链接或一句指针，不得复制一份会过期的副本。
 
-## 上游与许可
+## 来源与许可
 
-- 上游：[nunuhara/xsystem4](https://github.com/nunuhara/xsystem4)
-- 许可：**GPL-2.0**（见 `COPYING`）。本 fork 同样以 GPL-2.0 发布。
+- 引擎骨架来源：[nunuhara/xsystem4](https://github.com/nunuhara/xsystem4)（GPL-2.0）。
+  **本仓库已独立演进**：不跟进上游提交、不向上游推送，`subprojects/libsys4` 的改动
+  以 `patches/*.patch` 形式记录在本仓库内（见下）。
+- 许可：**GPL-2.0**（见 `COPYING`）。本项目同样以 GPL-2.0 发布。
 - 游戏本体、图像、音频等素材版权归 AliceSoft，**不包含在本仓库内**。
