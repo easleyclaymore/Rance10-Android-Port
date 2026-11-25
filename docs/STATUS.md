@@ -13,7 +13,7 @@
 | **阶段** | 检查点恢复（`XSYS4_BOOT_RESUME`）后能直接进 `Game/Battle`：`SceneBattle@Run` 的 500ms `instantTimer` 正常触发（dr108：lambda 36932 =1 次），`StartRound(24883)` / `ShowRound(24905)` 都能跑；点 `ButtonTurnEnd`(900000690) 会进 `ProcessPostPlayerTurn`。**回合推进卡在敌人行动**（见最大卡点）。ADV 侧第一章可连续推进（D317 画面验收） |
 | **最大卡点** | `[BATTLE-FULL-RUN]` 打不满 10 回合：`ProcessEnemyAction`(24923) 的 `IsEnemySkillActionFailed` 恒真 → 无限重试不返回 → `ProcessPostPlayerTurn` 到不了 `StartRound`。根因收敛到 `EnemySkillAction.m_isAvailable==0` 且构造函数从未执行（D555） |
 | **次级卡点** | `[WAITFORCLICK]`（D551 已证「多栈实例错位」是探针假象，`obj==this`），降为观察项；D553 的派发深度上限已从硬编码 4 改成可调（默认 64） |
-| **本轮做过的** | **D551-D555（战斗回合链定位）**：① D551 发现并更正 D550 的探针偏移 —— `[call] this=` 打的是调用者，新增 `XSYS4_THIS_TRACE` 打被调方真实 this（dr112 证明 `Exit`/`IsFinish::set` 的 `obj==this`，同一对象）；② D552 `XSYS4_CLICK_AT` 计划表 8→64 + 新增 `XSYS4_CLICK_EVERY`（周期点击，dr116 曾因表只有 8 条只推进 6 回合）；③ D553 点击派发深度上限 4→可调（`XSYS4_PEV_DEPTH`，默 64）；④ D554 `XSYS4_IP_WATCH` 支持多段（最多 8 段）＋ `XSYS4_SP_WATCH_MAX` 上限可调；⑤ D555 逐段定位到敌人行动的无限重试与 `IsAvailable==0` |
+| **本轮做过的** | **D551-D555（战斗回合链定位）**：① D551 发现并更正 D550 的探针偏移 —— `[call] this=` 打的是调用者，新增 `XSYS4_THIS_TRACE` 打被调方真实 this（dr112 证明 `Exit`/`IsFinish::set` 的 `obj==this`，同一对象）；② D552 `XSYS4_CLICK_AT` 计划表 8→64 + 新增 `XSYS4_CLICK_EVERY`（周期点击，dr116 曾因表只有 8 条只推进 6 回合）；③ D553 点击派发深度上限 4→可调（`XSYS4_PEV_DEPTH`，默 64）；④ D554 `XSYS4_IP_WATCH` 支持多段（最多 8 段）＋ `XSYS4_SP_WATCH_MAX` 上限可调；⑤ D555 逐段定位到敌人行动的无限重试与 `IsAvailable==0`；⑥ D556 用 `XSYS4_CTOR_DBG=988` 抓到 `[ref-alloc] 数组=167316(struct 988) [0] -> 新对象`：敌人技能数组的元素槽是 -1，`REF` 对 -1 结构槽 auto-vivify 造空对象 |
 | **判据** | 画面一律用引擎自截图（`XSYS4_SHOT_DIR` + Alt+S，且 alt+s 前空 ≥1.5s，否则会丢帧）；层/归属看 `[ctrl] SetActive id=N -> idx=M` 与 `[ctrl] layer … parts:` 清单；HLL 进展看 `python3 tools/offline/hll_hotness.py --todo ../logs/live_<tag>.log` 的输出是否为 0 |
 
 > **卡点必须挂债标签**：§0「最大卡点」里的 `` `[TAG]` `` 必须**逐字存在**于
@@ -223,7 +223,7 @@ Rance10_Port/xsystem4/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex       
 ## 4. 诊断开关（全部默认关，门禁会检查）
 
 <!-- STATS:BEGIN 由 tools/gen-doc-numbers.py 生成，不要手改 -->
-**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **320**（未标注 0）｜ HLL 源码口径 **3586 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 135 / 32** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
+**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **320**（未标注 0）｜ HLL 源码口径 **3586 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 136 / 32** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
 <!-- STATS:END -->
 
 最常用的：
