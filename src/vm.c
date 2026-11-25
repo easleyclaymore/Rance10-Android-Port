@@ -626,6 +626,7 @@ static int alloc_scenario_page(const char *fname)
 static void set_struct_page(int slot)
 {
 	struct function_call *frame = &call_stack[call_stack_ptr-1];
+	int raw_obj = slot;
 	frame->struct_page = slot;
 	frame->struct_page_refed = 0;
 	/* 调用期间让 `this` 保持存活（兰斯9 起）。
@@ -649,6 +650,37 @@ static void set_struct_page(int slot)
 	if (AIN_VERSION_GTE(ain, 6, 1) && slot > 0 && heap[slot].ref > 0) {
 		heap_ref(slot);
 		frame->struct_page_refed = 1;
+	}
+	/* [D551] `XSYS4_THIS_TRACE=<fno,...>`：打**被调方**拿到的 this。
+	 *
+	 * D550 加的 `[call] this=` 打的是**调用者**帧的 struct_page ——
+	 * `call_trace_probe()` 在 `_function_call()` 里、push 新帧**之前**
+	 * 调用，所以那一列永远慢一帧。据此读「Exit 的目标是谁」会得出
+	 * 「Exit 的 this ≠ IsFinish::set 的 this」，全是探针假象。
+	 * 这里在 struct_page 定稿之后打 (原始 obj → 最终 page)，
+	 * 才能分辨两件完全不同的事：this 丢失（-1）与 this 有效但指错对象。 */
+	{
+		static int tf[16];
+		static int tn = -1;
+		if (tn < 0) {
+			tn = 0;
+			const char *q = getenv("XSYS4_THIS_TRACE");
+			while (q && *q && tn < 16) {
+				tf[tn++] = atoi(q);
+				while (*q && *q != ',') q++;
+				if (*q == ',') q++;
+			}
+		}
+		for (int i = 0; i < tn; i++) {
+			if (tf[i] != frame->fno)
+				continue;
+			int fno = frame->fno;
+			NOTICE("[this] fno=%d %s obj=%d -> this=%d", fno,
+			       (fno > 0 && fno < ain->nr_functions && ain->functions[fno].name)
+				       ? display_sjis0(ain->functions[fno].name) : "?",
+			       raw_obj, slot);
+			break;
+		}
 	}
 }
 
@@ -2314,6 +2346,21 @@ static bool pe_click_on = true, pe_click_init;
 static int pe_click_depth;
 static int pe_click_parts, pe_click_x, pe_click_y;
 
+/* [D553] 派发深度上限（见 `vm_pump_parts_click` 里的说明）。
+ * `XSYS4_PEV_DEPTH=<n>` 可调；默认 64 层 ≈ 64 回合嵌套（每回合 17 帧），
+ * 远小于 `call_stack[4096]`。 */
+static int pe_depth_limit(void)
+{
+	static int lim = -1;
+	if (lim < 0) {
+		const char *e = getenv("XSYS4_PEV_DEPTH");
+		lim = e && *e ? atoi(e) : 64;
+		if (lim < 1)
+			lim = 1;
+	}
+	return lim;
+}
+
 void vm_request_parts_click(int parts_no, int x, int y)
 {
 	if (!pe_click_init) {
@@ -3446,7 +3493,15 @@ void vm_pump_parts_click(void)
 	static bool logged;
 	static int n_dispatch;
 
-	if (!pe_click_want_pending || pe_click_depth >= 4 || !ain) {
+	/* [D553] 深度上限从硬编码 4 改成可调（`XSYS4_PEV_DEPTH`，默认 64）。
+	 *
+	 * D498 当时用 4 是为了挡「病态递归」，但战斗回合推进是**合法的深层
+	 * 嵌套**：`ProcessPostPlayerTurn → ProcessEnemyAction → (下一回合)
+	 * ProcessPostPlayerTurn`，每回合 +17 个 VM 帧、+1 层派发深度。
+	 * dr116 实测 StartRound 恰好停在 5 次 —— 第 5 回合 `depth=4`，之后
+	 * 每一次点击都被这里静默丢弃（日志里只有 `[pev] pump 跳过` 且默认
+	 * 不开 DBG，所以「点击没反应」看起来像 UI 问题）。 */
+	if (!pe_click_want_pending || pe_click_depth >= pe_depth_limit() || !ain) {
 		/* [D498] 为什么这次点击没派发（深度上限 / 没有请求）。 */
 		if (getenv("XSYS4_PARTS_EVENT_DBG") && pe_click_want_pending)
 			NOTICE("[pev] pump 跳过：pending=%d depth=%d ain=%p",
@@ -7477,15 +7532,25 @@ static unsigned long long pump_mask(void)
  * 本开关则是从**界面按钮**这一侧把同一动作触发起来）。 */
 static void auto_parts_click(void)
 {
+	/* [D552] 计划表从 8 条扩到 64 条：打满 10 回合至少要 10 次点击，
+	 * 而 dr115 只装了前 8 条 → 只推进到第 6 回合，剩下的点击被
+	 * 静默丢弃（`n < 8` 的循环上界，没有任何提示）。 */
 	static int inited, n;
-	static struct { uint32_t at; int no; bool fired; } items[8];
+	static struct { uint32_t at; int no; bool fired; } items[64];
+	/* [D552] `XSYS4_CLICK_EVERY=<start_ms>:<interval_ms>:<parts_no>`：
+	 * 每 interval 重复按同一个部件号，直到进程结束。
+	 * 为什么需要：固定时刻的点击列表要求「每一回合的动画时长都一样」，
+	 * 实测并不是（dr115：10 次定点点击只推进 6 回合）。战斗里推进
+	 * 回合永远是同一个按钮，重复点击在「按钮不可用」的时段是无副作用的，
+	 * 所以定时重复比排时刻表更可靠。 */
+	static struct { uint32_t start, every, next; int no; } rep;
 	if (!inited) {
 		inited = 1;
 		const char *e = getenv("XSYS4_CLICK_AT");
 		if (e && *e) {
 			char buf[512];
 			snprintf(buf, sizeof(buf), "%s", e);
-			for (char *t = strtok(buf, ","); t && n < 8;
+			for (char *t = strtok(buf, ","); t && n < 64;
 			     t = strtok(NULL, ",")) {
 				char *c = strchr(t, ':');
 				if (!c)
@@ -7499,19 +7564,36 @@ static void auto_parts_click(void)
 		}
 		if (n)
 			NOTICE("[clickat] 装载 %d 条注入计划", n);
+		const char *r = getenv("XSYS4_CLICK_EVERY");
+		if (r && *r) {
+			unsigned s = 0, iv = 0;
+			int no = 0;
+			if (sscanf(r, "%u:%u:%d", &s, &iv, &no) == 3 && iv > 0 && no > 0) {
+				rep.start = s;
+				rep.every = iv;
+				rep.next = s;
+				rep.no = no;
+				NOTICE("[clickat] 周期点击 start=%u every=%u no=%d", s, iv, no);
+			}
+		}
 	}
-	if (!n)
-		return;
 	uint32_t now = SDL_GetTicks();
-	for (int i = 0; i < n; i++) {
-		if (items[i].fired || now < items[i].at)
-			continue;
-		items[i].fired = true;
-		/* vm.c 不引 parts.h（保持 Core 层不依赖 parts 内部结构）：
-		 * AIN 的 Parts 委托只认部件号，坐标仅供它自己的日志/热区，
-		 * 传 (0,0) 即可——按号派发本来就不走命中测试。 */
-		NOTICE("[clickat] t=%u no=%d 注入点击", now, items[i].no);
-		vm_request_parts_click(items[i].no, 0, 0);
+	if (n) {
+		for (int i = 0; i < n; i++) {
+			if (items[i].fired || now < items[i].at)
+				continue;
+			items[i].fired = true;
+			/* vm.c 不引 parts.h（保持 Core 层不依赖 parts 内部结构）：
+			 * AIN 的 Parts 委托只认部件号，坐标仅供它自己的日志/热区，
+			 * 传 (0,0) 即可——按号派发本来就不走命中测试。 */
+			NOTICE("[clickat] t=%u no=%d 注入点击", now, items[i].no);
+			vm_request_parts_click(items[i].no, 0, 0);
+		}
+	}
+	if (rep.no && now >= rep.next) {
+		rep.next = now + rep.every;
+		NOTICE("[clickat] t=%u no=%d 周期注入（每 %ums）", now, rep.no, rep.every);
+		vm_request_parts_click(rep.no, 0, 0);
 	}
 }
 
@@ -7926,23 +8008,39 @@ static void vm_execute(void)
 		 * `XSYS4_FN_WATCH` 按 fno 打点根本覆盖不到。要判「这段匿名 lambda
 		 * 到底跑没跑」，只能按**指令地址**看。 */
 		{
-			static long ip_lo = -2, ip_hi = -1;
-			static int ip_n;
-			if (ip_lo == -2) {
-				ip_lo = -1;
+			/* [D554] 支持**多段**（逗号分隔，最多 8 段）：二分一个长函数
+			 * 到底停在哪一段时，一次跑完比串行跑八次省得多。
+			 * 每段各自限流 20 条，段号打进日志便于分辨。 */
+			static long ip_lo[8], ip_hi[8];
+			static int ip_cnt[8];
+			static int ip_nseg = -2;
+			if (ip_nseg == -2) {
+				ip_nseg = 0;
 				const char *e = getenv("XSYS4_IP_WATCH");
 				if (e && *e) {
-					char *end;
-					ip_lo = strtol(e, &end, 16);
-					if (*end == '-')
-						ip_hi = strtol(end + 1, NULL, 16);
-					else
-						ip_hi = ip_lo;
+					char buf[512];
+					snprintf(buf, sizeof(buf), "%s", e);
+					for (char *t = strtok(buf, ","); t && ip_nseg < 8;
+					     t = strtok(NULL, ",")) {
+						char *end;
+						long a = strtol(t, &end, 16);
+						long b = a;
+						if (*end == '-' || *end == ':')
+							b = strtol(end + 1, NULL, 16);
+						ip_lo[ip_nseg] = a;
+						ip_hi[ip_nseg] = b;
+						ip_nseg++;
+					}
 				}
 			}
-			if (ip_lo >= 0 && (long)instr_ptr >= ip_lo &&
-			    (long)instr_ptr <= ip_hi && ip_n++ < 40)
-				NOTICE("[ipwatch] ip=0x%zX (第 %d 次进入该段)", instr_ptr, ip_n);
+			for (int i = 0; i < ip_nseg; i++) {
+				if ((long)instr_ptr < ip_lo[i] || (long)instr_ptr > ip_hi[i])
+					continue;
+				if (ip_cnt[i]++ < 20)
+					NOTICE("[ipwatch] seg%d ip=0x%zX (第 %d 次进入)",
+					       i, instr_ptr, ip_cnt[i]);
+				break;
+			}
 		}
 		uint16_t opcode;
 		++_insn;
@@ -7982,8 +8080,18 @@ static void vm_execute(void)
 		opcode = get_opcode(instr_ptr);
 		if (sp_watch_fno >= 0 && call_stack_ptr > 0 &&
 		    call_stack[call_stack_ptr - 1].fno == sp_watch_fno) {
-			static int n;
-			if (n++ < 400)
+			/* [D554] 上限可调（`XSYS4_SP_WATCH_MAX`，默认 400）。
+			 * 400 条对一个 200+ 指令的函数只够看开头两遍，第二轮
+			 * 循环的分支走向就被截掉了 —— 判断「IsEnemySkillActionFailed
+			 * 返回真之后走 continue 还是继续」正好卡在截断处。 */
+			static int n, maxn = -1;
+			if (maxn < 0) {
+				const char *e = getenv("XSYS4_SP_WATCH_MAX");
+				maxn = e && *e ? atoi(e) : 400;
+				if (maxn < 0)
+					maxn = 0;
+			}
+			if (n++ < maxn)
 				NOTICE("[spw] ip=0x%zX %-18s sp=%d", instr_ptr,
 				       instructions[opcode & ~0xC000].name, stack_ptr);
 		}

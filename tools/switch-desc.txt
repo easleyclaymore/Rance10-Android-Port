@@ -273,3 +273,7 @@ XSYS4_CALL_ARG_STR_REF	[vm] =0 回退「string 实参按所有权转移」旧行
 XSYS4_FIND_PART	[parts] <子串> 列出所有活动里部件名含该子串的部件（act/name/no），用于按名定位 AIN 的按钮（配合 PARTS_DUMP 只打一次）
 XSYS4_CLICK_AT	[input] <ms>:<parts_no>[,<ms>:<no>...] 启动后按**部件号**注入点击（绕过命中测试/层过滤，走 AIN 委托通道）；战斗操作键 ButtonTurnEnd 等 0x0 命中盒只能这样点
 XSYS4_DGNEW_FUN	[vm 诊断] 配合 XSYS4_DGNEW_DBG，只打印该函数号的 DG_NEW_FROM_METHOD 捕获（obj/fun/ip），过滤掉早期场景噪音
+XSYS4_THIS_TRACE	[vm 诊断] <fno,...> 打印被调方实际拿到的 this（原始 obj → 最终 struct_page）；配合 CALL_TRACE 判「this 丢失(-1)」还是「this 有效但指错对象」
+XSYS4_CLICK_EVERY	[input] <start_ms>:<interval_ms>:<parts_no> 每 interval 重复注入同一点击（回合推进用；按钮不可用时点击无副作用）
+XSYS4_PEV_DEPTH	[vm] 点击派发递归深度上限（默认 64）；战斗回合是合法深层嵌套，每回合 +1 层（D553）
+XSYS4_SP_WATCH_MAX	[vm 诊断] XSYS4_SP_WATCH 每函数的逐指令打印上限（默认 400）；看长函数第二轮循环的分支走向时要放大
