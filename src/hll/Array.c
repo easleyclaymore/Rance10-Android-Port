@@ -1274,7 +1274,27 @@ static void Array_Realloc_(struct page **a, int size, uintptr_t extra)
 		return;
 	}
 	union vm_value dim = { .i = size };
-	struct page *np = realloc_array(p, 1, &dim, p->a_type, p->array.struct_type, false);
+	/* [D557] 增长路径要不要**构造**新增的结构体元素。
+	 *
+	 * 默认**打开**（true）：按结构类型建元素并跑构造函数。旧行为（只把
+	 * 新槽设成 -1）可用 `XSYS4_ARR_REALLOC_CTOR=0` 退回，供 A/B 对照。
+	 *
+	 * 为什么要试这个：`EnemySkillActionCollection@Add`(27750) 的写法是
+	 * `m_skill.Realloc(N+1); local = m_skill.Last(); return 1;` —— 它
+	 * **没有给新元素赋任何字段**，完全依赖 Realloc 把元素建出来
+	 * （ctor 37445 负责 `m_isAvailable = 1`）。实测新槽是 -1，
+	 * 之后 `REF` 在 -1 上 auto-vivify 出一个字段全 0 的对象，
+	 * `m_isAvailable` 恒 0 → `ProcessEnemyAction` 无限重试（D555/D556）。
+	 *
+	 * 只对「已经知道 struct_type 的结构体数组」生效；泛型数组照旧。 */
+	bool realloc_ctor = true;
+	{
+		const char *e = getenv("XSYS4_ARR_REALLOC_CTOR");
+		if (e && *e)
+			realloc_ctor = (*e == '1');
+	}
+	struct page *np = realloc_array(p, 1, &dim, p->a_type, p->array.struct_type,
+	                                realloc_ctor && p->array.struct_type >= 0);
 	if (np)
 		*a = np;
 }

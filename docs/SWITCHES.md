@@ -6,7 +6,7 @@
 新增开关必须带一行用途说明，否则本表会显示 `—`，
 它同时是一个可量化的债：`tools/gen-switches.py --check` 的返回值就是未标注数量。
 
-共 **320** 个开关，其中 **0** 个没有就近注释。
+共 **321** 个开关，其中 **0** 个没有就近注释。
 
 **用途一栏的两种来源**：
 
@@ -24,15 +24,16 @@
 | 断点与快照 | `XSYS4_FN_DUMP_FSALL` | `src/vm.c:2223` | [诊断] 配合 FN_DUMP_FSSCAN：连点击委托为空的 FunctionSet 也打出来 |
 | 断点与快照 | `XSYS4_FN_DUMP_FSSCAN` | `src/vm.c:2207` | [诊断] 配合 FN_DUMP：扫描堆里所有 CPartsFunctionSet，打印有点击委托的 parts 号与委托函数名 |
 | 断点与快照 | `XSYS4_FN_DUMP_SKIP` | `src/vm.c:1297` | 统计时跳过指定函数号 |
-| 断点与快照 | `XSYS4_HLL_TRACE` | `src/ffi.c:595` | 打印每次 HLL 调用（`lib= fno= nr_args= sp= ret=`），不设 FILTER 会很吵 |
+| 断点与快照 | `XSYS4_HLL_TRACE` | `src/vm.c:173` | 打印每次 HLL 调用（`lib= fno= nr_args= sp= ret=`），不设 FILTER 会很吵 |
 | 断点与快照 | `XSYS4_HLL_TRACE_FILTER` | `src/ffi.c:602` | 收窄 HLL_TRACE：`PartsEngine` 按库名、`27:73` 按库:序号、其它按函数名子串，逗号分隔 |
 | 容器与内存 | `XSYS4_ALLOC0_DBG` | `src/page.c:445` | 0 号堆槽分配的诊断 |
 | 容器与内存 | `XSYS4_ARRAY_DBG` | `src/hll/Array.c:1247` | Array 诊断的旧开关（与 ARR_DBG 同类，逐步统一） |
 | 容器与内存 | `XSYS4_ARRAY_FREE_FIX` | `src/hll/Array.c:527` | 数组释放路径的实验修复（默认关，会改行为） |
 | 容器与内存 | `XSYS4_ARRAY_REF_FIX` | `src/hll/Array.c:915` | 数组元素引用处理的实验修复（默认关，会改行为） |
 | 容器与内存 | `XSYS4_ARR_ALLOC_DBG` | `src/ffi.c:797` | 只打数组分配 |
-| 容器与内存 | `XSYS4_ARR_DBG` | `src/ffi.c:709` | Array 操作诊断：alloc/find/any/emp/free/subst 逐条打 |
+| 容器与内存 | `XSYS4_ARR_DBG` | `src/heap.c:133` | Array 操作诊断：alloc/find/any/emp/free/subst 逐条打 |
 | 容器与内存 | `XSYS4_ARR_MULTIDIM` | `src/hll/Array.c:351` | Array.Alloc 构造多维内层数组；默认开启，=0 回退旧行为做 A/B |
+| 容器与内存 | `XSYS4_ARR_REALLOC_CTOR` | `src/hll/Array.c:1292` | [hll] =1 时 Array.Realloc 增长路径按结构类型构造新元素（跑构造函数）；默认 0 沿用「只置 -1」（D557） |
 | 容器与内存 | `XSYS4_ARR_TYPE_DBG` | `src/hll/Array.c:1121` | 数组元素类型推导诊断（泛型数组"由首个元素定型"出问题时用） |
 | 容器与内存 | `XSYS4_ARR_UNSET_FIX` | `src/hll/Array.c:454` | 未初始化槽读取的实验修复（默认关，会改行为） |
 | 容器与内存 | `XSYS4_BADSTRUCT_DBG` | `src/vm.c:1805` | 结构体成员访问越界诊断 |
@@ -89,7 +90,7 @@
 | 呈现与输入 | `XSYS4_CLICK_SKIP_INVISIBLE` | `src/parts/input.c:553` | [诊断] 把 `global.alpha<=0`（完全透明、一个像素不画）的部件排除出 hover 消费与点击捕获。依据是 `parts_is_visible()` 不检查 alpha，导致全屏 flat `900000705`（a=0、z 比接收器还高）总先吞点击；d301 实测三次点击全落它 | |
 | 呈现与输入 | `XSYS4_CLICK_SKIP_NONCLICKABLE` | `src/parts/input.c:769` | [诊断] 跑测专用：`clickable=0` 的部件不参与点击捕获（回到 D113 之前的行为）。用来验证「全屏背景 flat 705 截胡技能按钮点击」这一条；默认关，开始画面这类「点击任意处继续」的场景开了会卡住 |
 | 呈现与输入 | `XSYS4_CTRL_ACTIVE_RESTORE` | `src/parts/parts.c:4944` | `=1` `EraseLayer` 后把活动层恢复到**建层前那一层**；默认回栈顶（上游语义）。D316 的 A/B，实测不改变 [BG-LAYER] 结果 |
-| 呈现与输入 | `XSYS4_CTRL_DBG` | `src/parts/parts.c:2135` | controller 栈、视觉地板（cover_layer）、hide/remove 事件 |
+| 呈现与输入 | `XSYS4_CTRL_DBG` | `src/parts/input.c:1278` | controller 栈、视觉地板（cover_layer）、hide/remove 事件 |
 | 呈现与输入 | `XSYS4_CTRL_IP` | `src/parts/parts.c:5180` | [ctrl] =1 层切换时打印 AIN 指令位置（[ctrlip] id/idx/ip），定位「谁在切层」 |
 | 呈现与输入 | `XSYS4_CTRL_PENDING` | `src/parts/parts.c:4833` | [D289] 默认开。`Activity@Load` 建出的部件归到「即将由 AddLayer 创建的那一层」，而不是当前 active。AIN 的顺序是 Load→AddLayer，旧行为让部件全落在上一层，之后按新层 ID 的 EraseLayer 必然 `released=0`（旧场景部件永久残留，标题 Logo 跟到战斗里吃点击）。设 0 回退旧行为做 A/B |
 | 呈现与输入 | `XSYS4_INPUT_ACTIVE_LAYER` | `src/parts/input.c:245` | 〔摘〕注意：`PARTS_CONTROLLER_SYSTEM_OVERLAY` 是引擎自己的覆盖层，永远参与。 |
@@ -155,11 +156,11 @@
 | 其它 | `XSYS4_CG_SPRITE_DBG` | `src/parts/render.c:762` | [诊断] 配合 CG_SPRITE_PATH：打印走精灵路径的大矩形（no/di/pr/filt/a） |
 | 其它 | `XSYS4_CG_SPRITE_PATH` | `src/parts/render.c:758` | [诊断] 宽≥1900 且高 250..600 的 CG 改走精灵路径（`gfx_render_texture`）。实测与 parts 着色器路径**结果一致**（`s92` vs `s104` 逐像素几乎相同），说明底板一直在正常绘制，保留供以后遇到真·着色器问题时对照 |
 | 其它 | `XSYS4_CONSTRUCT_776` | `src/hll/PartsEngine.c:593` | =0 把 AddPartsConstructionProcess(776) 退回空桩，用于卡片合成 A/B |
-| 其它 | `XSYS4_CONSTRUCT_DBG` | `src/parts/construction.c:358` | 打印部件合成操作：PartsFunc(case 162)、776 批量入口、Build 的 parts/cmd/CG 名与 op 数 |
+| 其它 | `XSYS4_CONSTRUCT_DBG` | `src/parts/render.c:1458` | 打印部件合成操作：PartsFunc(case 162)、776 批量入口、Build 的 parts/cmd/CG 名与 op 数 |
 | 其它 | `XSYS4_COVER_HYST` | `src/parts/parts.c:2109` | [D343 默认生效，=0 关闭] cover_layer 单帧滞回：同一个值连续 3 帧才生效，抹掉「某层偶发全屏不透明件」造成的整层闪烁（实测变化次数 17→9，且不再在 4/7 之间逐帧跳） |
 | 其它 | `XSYS4_CPROC_DBG` | `src/hll/PartsEngine.c:3797` | GetPartsConstructionProcess 合成读回挂账的触达轨迹（D497） |
 | 其它 | `XSYS4_CP_DBG` | `src/vm.c:539` | 〔摘〕Parts(1114) 的 m_partsNumber 若在拷贝时还是 0，副本就永远是 0。 |
-| 其它 | `XSYS4_DECOR_PASS` | `src/parts/parts.c:2507` | 〔摘〕点击于是又打空。 |
+| 其它 | `XSYS4_DECOR_PASS` | `src/parts/input.c:72` | 〔摘〕宿主上时，让点击穿过它落到宿主。`XSYS4_DECOR_PASS=0` 回退旧行为。 |
 | 其它 | `XSYS4_DUMP_ABTN` | `src/vm.c:3519` | 〔摘〕往往能被容器兜底命中，于是看不到清单。 |
 | 其它 | `XSYS4_DUMP_BTN` | `src/vm.c:3573` | 〔摘〕上限 40 次，避免长跑测刷屏。 |
 | 其它 | `XSYS4_DUMP_CG` | `src/parts/parts.c:1304` | [诊断] 把刚上传的 CG 纹理另存成 /tmp/texdump_<no>_<w>x<h>.png（最多 8 张，全宽高 250..600）。判断「纹理内容有没有图」的唯一决定性证据 |

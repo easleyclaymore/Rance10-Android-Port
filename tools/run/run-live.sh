@@ -159,14 +159,14 @@ find_wid() {
     # root(927)，但进程仍活着、日志仍增长）。`-tree` 连 unmapped 一起列，
     # 找到后 `windowfocus` 能把输入焦点还给窗口，`mousemove --window`
     # 仍可投递（dr30 用 `xdotool search` 就是这条路，3/3 全中）。
-    for w in $(xwininfo -root -tree 2>/dev/null | awk '/"xsystem4"/{print $1}'); do
+    for w in $(xwininfo -root -tree 2>/dev/null | awk 'tolower($0) ~ /xsystem4/{print $1}'); do
         p=$(xdotool getwindowpid "$w" 2>/dev/null)
         if [ -n "$GAMEPID" ] && [ "$p" = "$GAMEPID" ]; then
             echo "$w"
             return
         fi
     done
-    xwininfo -root -tree 2>/dev/null | awk '/"xsystem4"/{w=$1} END{print w}'
+    xwininfo -root -tree 2>/dev/null | awk 'tolower($0) ~ /xsystem4/{w=$1} END{print w}'
 }
 # [D498] 每次要与窗口交互前都**重新解析** WID（带重试）。
 # 引擎在无 WM 的 Xvfb 里会间歇性地把窗口从 root 的子窗口表里挪走/重建
@@ -303,7 +303,7 @@ click() { # click <view_x> <view_y> <button>
         xwininfo -root -children >&2 2>/dev/null
         echo "--- focus=$(xdotool getwindowfocus 2>/dev/null) active=$(xdotool getactivewindow 2>/dev/null)" >&2
         echo "--- DISPLAY=${DISPLAY:-unset} Xvfb_pids=$(pgrep Xvfb 2>/dev/null | tr '\n' ' ') game_pid=${GAMEPID:-unknown}" >&2
-        echo "--- live xsystem4 windows: $(xwininfo -root -children 2>/dev/null | awk '/"xsystem4"/{print $1}' | tr '\n' ' ')" >&2
+        echo "--- live xsystem4 windows: $(xwininfo -root -children 2>/dev/null | awk 'tolower($0) ~ /xsystem4/{print $1}' | tr '\n' ' ')" >&2
     fi
     # [D498-A] 试着在 move 与 down 之间加 0.25s 的间隔（q1..q3），结果
     # **3/3 全失败**：这 0.25s 里引擎会先处理新位置的 MOUSE_ENTER/悬停态，
