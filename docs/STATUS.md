@@ -10,10 +10,10 @@
 
 | | |
 |---|---|
-| **阶段** | **已在本机 Linux 原生进入战斗并正确渲染**：`XSYS4_BOOT_RESUME=chk8_battle:/tmp/chk8/chk8.asd` + `XSYS4_RESUME_TYPE_ANY=1` 从战斗检查点恢复，`Game/Battle` 装载 69 条、0 ERROR，画面为 `红色路线` / `怪物杂兵(8只)` / `戰鬥開始` / 回合① / 技能列（火之矢·治疗术·H.P.小回复）/ 防御·部队编制·MENU（引擎自截图 `battle_shot_001.png`）。正常流程侧：桌面全屏 + `XSYS4_AUTO_MAP` 已能过 TurnStart 进 `AdvQuestInfo`（`bt18` msg=550 err=0），但尚未自然走到战斗 |
-| **最大卡点** | `[BATTLE-FULL-RUN]` 的**运行时 A/B 样本现在可采**（检查点恢复进战斗），但恢复点在战斗开局、`StartRound` 计数为 0，需先让战斗真的推进回合；另有 `[CH1-CLEAR]` 的战况播报屏 `NumberJp2` = -1（截图上表现为左上角 `0123456789`） |
+| **阶段** | **已在本机 Linux 原生把战斗打起来并推进到第 3 回合**：`XSYS4_BOOT_RESUME=chk8_battle:/tmp/chk8/chk8.asd` + `XSYS4_RESUME_TYPE_ANY=1` 从检查点恢复，真实鼠标点中央 `960,540`（部件 `900001011`，274x274）触发 `SceneBattle@StartRound`，点 `1828,1025`（回合结束部件 `900000690`）推进；一次跑测内 `StartRound`=3、`ShowRound`=3、`ProcessPostPlayerTurn`=3、`ProcessEnemyAction`=3 **且全部返回**，敌方 8 只杂兵「突袭」结算伤害，`err=0`（引擎自截图 `battle_round3.png`）。正常流程侧：桌面全屏 + `XSYS4_AUTO_MAP` 已能过 TurnStart 进 `AdvQuestInfo`（`bt18` msg=550 err=0），尚未自然走到战斗 |
+| **最大卡点** | `[BATTLE-FULL-RUN]` 已从「打不起来」变成「**打不完**」：回合循环转起来了（`StartRound`=3），但没有攻击/技能输入，只会点「回合结束」挨打，敌人打不死、无胜利结算；另有 `MIS 一发动失败一` 特写常驻、战斗文本颜色标签 `[255, 80, 80]` 被原样打印、`[CH1-CLEAR]` 的 `NumberJp2`=-1（左上角 `0123456789` 残影） |
 | **次级卡点** | `[WAITFORCLICK]`（D551 已证「多栈实例错位」是探针假象，`obj==this`），降为观察项；D553 的派发深度上限已从硬编码 4 改成可调（默认 64） |
-| **本轮做过的** | **D558（检查点恢复进战斗打通）**：① `XSYS4_BOOT_RESUME` 的路径**必须纯 ASCII** —— 引擎带 `--encoding gbk`，含中文的路径（`…/兰斯10/…`）会被打成 `鍏版柉10` 导致 `Failed to read VM image`；把 `.asd` 连同 `.acts`/`.ctrl` 侧车复制到 `/tmp/chk8/` 后恢复正常。② 11-25 采集的旧快照与当前二进制存在变量类型漂移，`XSYS4_RESUME_TYPE_ANY=1` 容忍后恢复成功（`NewMarkView@Init` 的 expected 92 / got 21）。③ 恢复后 `Game/Battle` 69 条、0 ERROR，引擎自截图（`XSYS4_SHOT_DIR` + Alt+S）产出可见战斗画面。 |
+| **本轮做过的** | **D559（战斗回合循环打通 + `Array.Realloc` 运行时 A/B 成立）**：① 战斗内点击**必须真实鼠标事件**——`XSYS4_CLICK_AT`/`XSYS4_CLICK_EVERY` 注入在本场景 `[mouse]` 0 条、`StartRound` 恒 0，`xdotool mousemove --window $W x y click 1` 立刻成功；② 点位来自 `XSYS4_SHOT_PARTS_DUMP=1` 的部件表（695 行）：开打 `900001011 (960,540) 274x274`、回合结束 `900000690 (1749,986) 158x78`→中心 `1828,1025`、防御 `900000692`→`1836,889`；③ `ProcessEnemyAction`(24923) 由「1 次调用无限重试不返回」变成「**3 次调用全部返回**（`ret=0x3BE188`）+ `StartRound` 进第 2/3 回合」，敌人一次调用内跑完 8 只杂兵行动，`err=0`——D557 的 `Array.Realloc` 构造修正首次拿到战斗内运行时证据；④ 剩余缺口定位为「无攻击输入」，不是「循环不通」。 |
 | **判据** | 画面一律用引擎自截图（`XSYS4_SHOT_DIR` + Alt+S，且 alt+s 前空 ≥1.5s，否则会丢帧）；层/归属看 `[ctrl] SetActive id=N -> idx=M` 与 `[ctrl] layer … parts:` 清单；HLL 进展看 `python3 tools/offline/hll_hotness.py --todo ../logs/live_<tag>.log` 的输出是否为 0 |
 
 > **卡点必须挂债标签**：§0「最大卡点」里的 `` `[TAG]` `` 必须**逐字存在**于
@@ -58,6 +58,9 @@ XSYS4_AUTO_MAP=1 xsystem4/tools/run/run-headless.sh map 60 /tmp/map.png
 | 网络确认 OK / 标题 Chapter1 | `963,817` / **`646,738`**（EX 声明坐标；D207 的 `100,60` 是布局盒被错误 VERTICAL 重排后的产物，D214 已修，见 `docs/HYPOTHESES.md` H018/D214） |
 | 地图右下「部队编制」 | `1819,1002`（部件 1721,982，196×40） |
 | 对话框推进 / 关闭 | `960,540` / `300,300` |
+| 战斗「战斗开始」（中央红钮，部件 `900001011` 274x274） | `960,540` |
+| 战斗「回合结束」（部件 `900000690` 158x78） | `1828,1025` |
+| 战斗「防御」（部件 `900000692`） | `1836,889` |
 | 選択肢按钮（D193 实测） | `1600,450`（部件 `900000308`，`428×170`，`global=(1438,362)`） |
 | 回想/图鉴对话框两个按钮（**D382 按实机截图重测**） | 「前往一览」中心 `830,907`｜「過後查看」中心 **`1117,907`**（各 196×40）。旧记的 `984,880`/`1077,895` 都偏左，点上去等于没点 —— 判据：点完这个框必须消失，否则后面的剧情全卡在它后面 |
 | 左下角棕色空按钮 = **MENU**（D382） | `112,1006`。点开是「加载/快进/剧情回顾/存档/Collection/Manual/设置/重新战斗/返回」；它在地图、任务、ADV 各屏都在同一位置 |
