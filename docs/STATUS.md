@@ -10,10 +10,10 @@
 
 | | |
 |---|---|
-| **阶段** | **桌面全屏跑测已能连续推进到战前剧情**：`XSYS4_FULLSCREEN=1`（几何 `SCALE=1.0 OFF=0,0 WIN=1920x1080`）+ `XSYS4_AUTO_MAP=1` 过任务地图 → `Game/TurnStart/SceneTurnStart` → `Game/Adv/AdvQuestInfo` → `Game/Adv/NamePlate`，`bt18` 收在 `acts=476 msg=468 err=0`。**战斗检查点（`Game/Battle/`、`bt*.rsave`）仍未采集到** |
-| **最大卡点** | 卡在「**抵达战斗**」而不是「战斗逻辑」：`bt1`~`bt18` 全部没进 `Game/Battle/`，`XSYS4_SNAPSHOT_ON_CALL=23489` 一次都没触发，因此 `[BATTLE-FULL-RUN]` 的运行时 A/B 没有样本。抵达战斗的两条阻碍：① 任务地图盲点坐标无效，必须 `XSYS4_AUTO_MAP` 自动寻路；② 过 TurnStart 后剧情连推数百句（`AdvNameResolver::Resolve`(23147) 每句把 EX 表扫一遍，300 秒 `EX_RA2String` 19.4 万次），跑测窗口不够 |
+| **阶段** | **已在本机 Linux 原生进入战斗并正确渲染**：`XSYS4_BOOT_RESUME=chk8_battle:/tmp/chk8/chk8.asd` + `XSYS4_RESUME_TYPE_ANY=1` 从战斗检查点恢复，`Game/Battle` 装载 69 条、0 ERROR，画面为 `红色路线` / `怪物杂兵(8只)` / `戰鬥開始` / 回合① / 技能列（火之矢·治疗术·H.P.小回复）/ 防御·部队编制·MENU（引擎自截图 `battle_shot_001.png`）。正常流程侧：桌面全屏 + `XSYS4_AUTO_MAP` 已能过 TurnStart 进 `AdvQuestInfo`（`bt18` msg=550 err=0），但尚未自然走到战斗 |
+| **最大卡点** | `[BATTLE-FULL-RUN]` 的**运行时 A/B 样本现在可采**（检查点恢复进战斗），但恢复点在战斗开局、`StartRound` 计数为 0，需先让战斗真的推进回合；另有 `[CH1-CLEAR]` 的战况播报屏 `NumberJp2` = -1（截图上表现为左上角 `0123456789`） |
 | **次级卡点** | `[WAITFORCLICK]`（D551 已证「多栈实例错位」是探针假象，`obj==this`），降为观察项；D553 的派发深度上限已从硬编码 4 改成可调（默认 64） |
-| **本轮做过的** | **D557（`Array.Realloc` 语义转正 + 桌面全屏跑测）**：① 按 D556 机制把 `src/hll/Array.c` 的 `realloc_ctor` 默认改为 `true` —— `Realloc` 增长时对新增结构体元素跑 ctor，与 `Array.Alloc`（`vm.c:6576` 传 `init_structs=true`）对齐，`XSYS4_ARR_REALLOC_CTOR=0` 可退回旧行为做 A/B；② `tools/run/run-live.sh` 窗口识别 3 处改为 `tolower($0) ~ /xsystem4/`（`兰斯１０ - XSystem4` 是大写 X）；③ 桌面跑测确认**必须全屏**：窗口化时 WM 给窗口 `+66,+32` 且缩放 0.936，点击整体偏移，全屏后 `SCALE=1.0 OFF=0,0` 一一对应；④ 地图层盲点无效，`XSYS4_AUTO_MAP`+`AUTO_MAP_ROUTE` 才能过 TurnStart |
+| **本轮做过的** | **D558（检查点恢复进战斗打通）**：① `XSYS4_BOOT_RESUME` 的路径**必须纯 ASCII** —— 引擎带 `--encoding gbk`，含中文的路径（`…/兰斯10/…`）会被打成 `鍏版柉10` 导致 `Failed to read VM image`；把 `.asd` 连同 `.acts`/`.ctrl` 侧车复制到 `/tmp/chk8/` 后恢复正常。② 11-25 采集的旧快照与当前二进制存在变量类型漂移，`XSYS4_RESUME_TYPE_ANY=1` 容忍后恢复成功（`NewMarkView@Init` 的 expected 92 / got 21）。③ 恢复后 `Game/Battle` 69 条、0 ERROR，引擎自截图（`XSYS4_SHOT_DIR` + Alt+S）产出可见战斗画面。 |
 | **判据** | 画面一律用引擎自截图（`XSYS4_SHOT_DIR` + Alt+S，且 alt+s 前空 ≥1.5s，否则会丢帧）；层/归属看 `[ctrl] SetActive id=N -> idx=M` 与 `[ctrl] layer … parts:` 清单；HLL 进展看 `python3 tools/offline/hll_hotness.py --todo ../logs/live_<tag>.log` 的输出是否为 0 |
 
 > **卡点必须挂债标签**：§0「最大卡点」里的 `` `[TAG]` `` 必须**逐字存在**于
@@ -223,7 +223,7 @@ Rance10_Port/xsystem4/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex       
 ## 4. 诊断开关（全部默认关，门禁会检查）
 
 <!-- STATS:BEGIN 由 tools/gen-doc-numbers.py 生成，不要手改 -->
-**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **321**（未标注 0）｜ HLL 源码口径 **3586 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 134 / 32** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
+**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **321**（未标注 0）｜ HLL 源码口径 **3586 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 135 / 32** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
 <!-- STATS:END -->
 
 最常用的：
