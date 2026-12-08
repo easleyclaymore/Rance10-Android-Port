@@ -292,3 +292,6 @@ XSYS4_CG_EXTRA	[D576] CG 诊断开关（默认关）
 XSYS4_CG_HEX_DBG	[D576] CG 诊断开关（默认关）
 XSYS4_CG_PROBE	[D576] CG 诊断开关（默认关）
 XSYS4_CG_PROBE_FILE	[D576] CG 诊断开关（默认关）
+XSYS4_EMPTY_CLICK_OFF	空点不再向全屏发 MOUSE_CLICK_AIN 消息
+XSYS4_STARTSCREEN_OFF	不再给 SceneStartScreen 的 0x0 部件补整屏命中区
+XSYS4_WHOLE_CLICK_DI	覆盖全屏点击消息的 delegate_index（默认 1）

@@ -1219,7 +1219,13 @@ void PE_UpdateInputState(int passed_time)
 		drag_state_reset();
 
 		if (!click_down_parts) {
-			// TODO：播一下点空的音效
+			/* 空点（没命中任何部件）也要给 AIN 的全屏委托发一份 CLICK。
+			 * 兰斯10 开始画面三个部件全是 点击許可=0、尺寸 0x0，AIN 靠
+			 * AFL_Parts_AddWholeMouseLClickEvent 注册的整屏委托推进场景；
+			 * 没有命中部件时此前一条消息都不发，WaitForClick 永远等不到。 */
+			if (!getenv("XSYS4_EMPTY_CLICK_OFF"))
+				parts_msg_push(NULL, PARTS_MSG_MOUSE_CLICK_AIN,
+						"iii", cur_pos.x, cur_pos.y, click_keycode());
 		}
 		if (getenv("XSYS4_CAP_WIRE") && click_down_parts)
 			NOTICE("[capw] RESET down=%d (clicked=%d)", click_down_parts,

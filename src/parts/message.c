@@ -61,6 +61,9 @@ void parts_msg_push(struct parts* parts, int type, const char *fmt, ...)
 	 * SceneStack@Join 的 SceneStack@Exit 也就永远不被调用。 */
 	msg->parts_no = parts ? parts->no : 0;
 	msg->delegate_index = parts ? parts->delegate_index : 0;
+	if (!parts)
+		msg->delegate_index = getenv("XSYS4_WHOLE_CLICK_DI")
+			? atoi(getenv("XSYS4_WHOLE_CLICK_DI")) : 1;
 	/* [D498 受控实验] XSYS4_FORCE_DI0=1：点击消息的 di 一律置 0
 	 * （全屏 FunctionSet），验证「di 越界导致 CallDelegate 静默丢弃」
 	 * 这一条。仅实验用，默认关。 */

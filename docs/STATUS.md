@@ -241,7 +241,7 @@ Rance10_Port/xsystem4/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex       
 ## 4. 诊断开关（全部默认关，门禁会检查）
 
 <!-- STATS:BEGIN 由 tools/gen-doc-numbers.py 生成，不要手改 -->
-**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **337**（未标注 1）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 146 / 36** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
+**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **340**（未标注 1）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 148 / 36** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
 <!-- STATS:END -->
 
 最常用的：
@@ -346,3 +346,13 @@ Rance10_Port/xsystem4/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex       
 | ④ 生成 | `docs/SWITCHES.md` | 开关总表（`gen-switches.py` 生成） | 查开关用途 |
 | ④ 生成 | `docs/STATS.md` | 项目数字（`gen-doc-numbers.py` 生成，`--check` 校验） | 核对数字 |
 | 历史 | `archive/` | 全文 / 取证链 / 阶段报告（含原 `PROJECT.md`、`HLL-GAP.md`），**只读** | 需要完整证据时 |
+
+## D577/D578：全新开局的开始画面卡死 —— 全屏点击的委托下标是 1
+
+检查点恢复路径此前一直能进战斗，但把 `XSYS4_BOOT_RESUME` 去掉、从标题全新开局时，引擎只装载 `Game/Omake/SceneStartScreen:0`（3 parts）与 `Game/Omake/NetworkConfirmation:0`（6 parts），画面全黑、点击无响应；此前"从标题开始"的画面其实是检查点恢复叠出来的。
+
+取证：`XSYS4_PARTS_DUMP` 显示 `SceneStartScreen` 三件部件 EX 尺寸都是 0x0、`ck=0`；补整屏命中区后尺寸变 `1920x1080`、`ck=1`，但注入点击仍无 `[flow] CAP`。`XSYS4_AUTO_CLICK` 产生的空点消息带 `parts=0`，`delegate_index` 走默认 0；把全屏点击的委托下标改成 1 后，`SceneStartScreen` 能推进并装载 `Game/Title/SceneTitle:0`。
+
+代码：`src/parts/input.c` 空点也发整屏 `MOUSE_CLICK_AIN`（`XSYS4_EMPTY_CLICK_OFF=1` 关）；`src/parts/activity.c` 给名字含 `SceneStartScreen` 的 0x0 部件补视图尺寸与 `SetClickable`（`XSYS4_STARTSCREEN_OFF=1` 关）；`src/parts/message.c` 全屏点击默认 `delegate_index=1`（`XSYS4_WHOLE_CLICK_DI` 覆盖）。`src/parts/text.c` 解析 parts 文本里的 ASCII `[r,g,b]` 内联色标。
+
+实测：`Invalid CG name`=0、`にパーツ`=0；检查点战斗仍能打完（`ProcessAttack` 10、`CheckEndBattle` 16、`RunWinLoseView` 5）。全新开局仍未稳定复现到标题（偶发成功一次），是当前第一卡点。二进制 md5 `2200d23dd173c0d00e56dcf62e6eb6f6`。

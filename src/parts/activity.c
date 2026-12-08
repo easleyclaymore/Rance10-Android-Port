@@ -227,6 +227,7 @@ static bool activity_debug = false;
 static bool activity_debug_checked = false;
 
 static struct activity *activity_list = NULL;
+static const char *g_build_act_name;
 /* [D500-g] 活动步进计数：CreateActivity 新建 +1，release 移除 -1。
  * 帧泵每帧据此调 AIN 的 UpdateActivity(254)——原版由任务体系每帧
  * 接口虚调用（CALLMETHOD 经 vtable，静态扫描不可见），我们的引擎
@@ -1388,6 +1389,18 @@ static int build_part(struct activity_part *part, int parent_no)
 		PE_SetClickable(part->parts_no, true);
 	if (part->pass_cursor)
 		PE_SetPassCursor(part->parts_no, true);
+	/* 开始画面（SceneStartScreen）：EX 里三个部件都是 0x0、无点击许可。
+	 * AIN 靠整屏点击委托推进该场景；没有命中区就永远等不到点击，
+	 * 全新开局会卡死在这里（r59–r64 实证）。补一个整屏命中区。 */
+	if (!getenv("XSYS4_STARTSCREEN_OFF") && g_build_act_name &&
+	    strstr(g_build_act_name, "SceneStartScreen")) {
+		if (PE_GetPartsWidth(part->parts_no, 1) <= 0 ||
+		    PE_GetPartsHeight(part->parts_no, 1) <= 0)
+			PE_SetPartsSize(part->parts_no, config.view_width,
+					config.view_height, 1);
+		if (!PE_GetPartsClickable(part->parts_no))
+			PE_SetClickable(part->parts_no, true);
+	}
 
 	/* [D517d] 复选框初始勾选态（EX `选择状态`）。**不能放在上面的
 	 * `!part->flat_name` 分支里**：选项卡件的 フラット名 是空串不是 NULL，
@@ -2235,6 +2248,7 @@ bool activity_read(struct string *name, struct string *file)
 	 * 没有后续 AddLayer 时（比如只是替换同名活动），pending-end 只告警不迁移，
 	 * 行为与旧版一致。 */
 	PE_ControllerPendingBegin();
+	g_build_act_name = act->name;
 	build_part(act->root, -1);
 	PE_ControllerPendingEnd();
 

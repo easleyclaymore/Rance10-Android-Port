@@ -11,6 +11,7 @@
  */
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "system4.h"
@@ -97,9 +98,34 @@ void parts_text_append(struct parts *parts, struct parts_text *t, struct string 
 	}
 
 	const char *msgp = text->text;
+	SDL_Color saved_color = t->ts.color;
 	while (*msgp) {
+		/* System4 的内联颜色标记 `[r,g,b]`：吃掉标记并把后续字符着色。 */
+		if (*msgp == '[') {
+			const char *p = msgp + 1;
+			int v[3] = {0};
+			bool ok = true;
+			for (int k = 0; k < 3 && ok; k++) {
+				char *end = NULL;
+				long n = strtol(p, &end, 10);
+				if (end == p) { ok = false; break; }
+				v[k] = (int)n;
+				p = end;
+				while (*p == ' ') p++;
+				if (k < 2) {
+					if (*p == ',') p++;
+					else ok = false;
+				}
+			}
+			if (ok && *p == ']') {
+				t->ts.color = (SDL_Color){ v[0], v[1], v[2], 255 };
+				msgp = p + 1;
+				continue;
+			}
+		}
 		msgp = parts_text_append_char(t, msgp);
 	}
+	t->ts.color = saved_color;
 
 	// 算出文本的尺寸
 	float f_width = 0;
