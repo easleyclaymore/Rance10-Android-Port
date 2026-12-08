@@ -355,4 +355,25 @@ Rance10_Port/xsystem4/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex       
 
 代码：`src/parts/input.c` 空点也发整屏 `MOUSE_CLICK_AIN`（`XSYS4_EMPTY_CLICK_OFF=1` 关）；`src/parts/activity.c` 给名字含 `SceneStartScreen` 的 0x0 部件补视图尺寸与 `SetClickable`（`XSYS4_STARTSCREEN_OFF=1` 关）；`src/parts/message.c` 全屏点击默认 `delegate_index=1`（`XSYS4_WHOLE_CLICK_DI` 覆盖）。`src/parts/text.c` 解析 parts 文本里的 ASCII `[r,g,b]` 内联色标。
 
-实测：`Invalid CG name`=0、`にパーツ`=0；检查点战斗仍能打完（`ProcessAttack` 10、`CheckEndBattle` 16、`RunWinLoseView` 5）。全新开局仍未稳定复现到标题（偶发成功一次），是当前第一卡点。二进制 md5 `27f70a96a206b6ab4885bf1ba717d09d`（di 默认 1 只作用于点击消息，避免污染悬停等全屏消息）。
+实测：`Invalid CG name`=0、`にパーツ`=0；检查点战斗仍能打完（`ProcessAttack` 10、`CheckEndBattle` 16、`RunWinLoseView` 5）。全新开局仍未稳定复现到标题（偶发成功一次），是当前第一卡点。二进制 md5 `776701d13aa559c17990418082c28624`（干净树重建）。
+
+## D579：开始画面不是在等 IsFinish / 点击计数
+
+四条路全部证伪，`SceneStartScreen` 始终不退出（场景列表只有 `SceneStartScreen:0` 与 `NetworkConfirmation:0`）：
+
+| 试法 | 结果 |
+|---|---|
+| 给 layer=1 场景栈写 `IsFinish=1` | `fin=1` 写入，场景不动 |
+| 直接 `vm_call(SceneStack@Exit, 29658)`（带/不带 `true`） | 返回后 `fin=1`，场景不动 |
+| `PE_SetActiveController(0)` 切到开始画面所在控制器 | 切换成功（`was 3`），点击仍 0 次 CAP |
+| `GetClickNumber` 第 600 次轮询返回 `900000029` | `[fclick]` 打印，AIN 无反应 |
+
+硬事实：
+
+- 部件树正常：`SceneStartScreen` 根/`Caution`/`Logo` 均 `1920x1080 ck=1 pc=0 ctrl=0`；`NetworkConfirmation` 全在 `ctrl=1`，两个 `200x30` 按钮 `ck=0 pc=0`，文字子件 `pc=1`，位置 `(725,778)` / `(725,872)`。
+- xdotool 按钮事件 SDL 收不到：按住 1 秒，`[inp] clicking` 仍恒 0（鼠标位置会更新）；`XSYS4_AUTO_CLICK` 注入能置 `clicking=1`，但没有 0→1 按下沿，`click_down_parts` 恒 0，无 `[flow] CAP`。
+- 窗口有两个：`0x800655` 是 `mutter-x11-frames` 包装窗口，`0xa00033` 才是 `xsystem4` 客户窗口（都 `1920x1080+0+0`）；`xwininfo -root -tree | awk '/xsystem4/'` 抓到的是包装窗口，`xdotool search --name xsystem4` 返回两个 id。
+
+正面：检查点从标题点 `(665,720)` 后，日志新增 `Game/Quest/SceneQuestMap:0`、`QuestMapFrame:0`、`QuestMapHpView:0`、`QuestMapSelectionButton:0`、`Game/QuestSelect/SelectionMover:0` —— 标题 → 主界面逻辑成立；但客户窗口截图仍是标题按钮 + 战斗 HUD，主界面没有自己的绘制层。
+
+实验代码已回退（`src/vm.c`、`src/parts/input.c` 回 `fb0c3ee8` 版本），工作区干净。
