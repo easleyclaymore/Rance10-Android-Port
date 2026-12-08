@@ -355,4 +355,4 @@ Rance10_Port/xsystem4/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex       
 
 代码：`src/parts/input.c` 空点也发整屏 `MOUSE_CLICK_AIN`（`XSYS4_EMPTY_CLICK_OFF=1` 关）；`src/parts/activity.c` 给名字含 `SceneStartScreen` 的 0x0 部件补视图尺寸与 `SetClickable`（`XSYS4_STARTSCREEN_OFF=1` 关）；`src/parts/message.c` 全屏点击默认 `delegate_index=1`（`XSYS4_WHOLE_CLICK_DI` 覆盖）。`src/parts/text.c` 解析 parts 文本里的 ASCII `[r,g,b]` 内联色标。
 
-实测：`Invalid CG name`=0、`にパーツ`=0；检查点战斗仍能打完（`ProcessAttack` 10、`CheckEndBattle` 16、`RunWinLoseView` 5）。全新开局仍未稳定复现到标题（偶发成功一次），是当前第一卡点。二进制 md5 `2200d23dd173c0d00e56dcf62e6eb6f6`。
+实测：`Invalid CG name`=0、`にパーツ`=0；检查点战斗仍能打完（`ProcessAttack` 10、`CheckEndBattle` 16、`RunWinLoseView` 5）。全新开局仍未稳定复现到标题（偶发成功一次），是当前第一卡点。二进制 md5 `27f70a96a206b6ab4885bf1ba717d09d`（di 默认 1 只作用于点击消息，避免污染悬停等全屏消息）。

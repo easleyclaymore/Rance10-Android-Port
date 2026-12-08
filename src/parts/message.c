@@ -61,7 +61,7 @@ void parts_msg_push(struct parts* parts, int type, const char *fmt, ...)
 	 * SceneStack@Join 的 SceneStack@Exit 也就永远不被调用。 */
 	msg->parts_no = parts ? parts->no : 0;
 	msg->delegate_index = parts ? parts->delegate_index : 0;
-	if (!parts)
+	if (!parts && type == PARTS_MSG_MOUSE_CLICK_AIN)
 		msg->delegate_index = getenv("XSYS4_WHOLE_CLICK_DI")
 			? atoi(getenv("XSYS4_WHOLE_CLICK_DI")) : 1;
 	/* [D498 受控实验] XSYS4_FORCE_DI0=1：点击消息的 di 一律置 0
