@@ -13,7 +13,7 @@
 | **阶段** | **D569–D571 定性：胜负视图不是卡点。**`[recv]` 实测 `IsFinish::get`(29648)/`SceneStack@Exit`(29658)/`IsFinish::set`(29650) 的接收者**全部是真 `SceneStack`**（`stru=1117 nr=8`），`[rebuild]` 从未命中 SceneStack 方法 —— 没有陈旧句柄、没有 phantom 重建；`[phase]` 实测 `SceneBattlePhase`(733) 的 `m_sceneStack` 指向真栈且 `m7` 由 0→1。`getBattleResultType`(24975)=6、`RunWinLoseView`(25949)=2、`WinLoseView@Run`(24974)=2 —— **胜负结果与胜负视图构造、播放、退出都跑完了**。那 1800+ 次 `SceneStack@Exit`（`ret=0x3C4B4E`）是战斗相位 lambda 在栈已 finished 之后的**幂等重复调用**（注册后从不注销），不是卡点 |
 | **最大卡点** | `[BATTLE-FULL-RUN]` 改成「**输了 + 资源名解析失败**」：① 目前这场杂兵战我方全灭，画面停在 **GAMEOVER（败北）视图**（`r37` 引擎自截图实证），所以流程不是被自旋卡住，而是**没有打赢**；② 该视图背景是绿色噪点、文本 `[128,200,255]`/`[255,80,80]` 颜色标签原样输出 —— 因为 `Invalid CG name: シス／卡牌／…` 这类名字解析失败，贴图拿不到；③ 战斗相位 lambda 不注销导致每帧重复 `Exit`（1800+/分钟），属于泄漏而非死锁 |
 | **次级卡点** | `[WAITFORCLICK]`（D551 已证「多栈实例错位」是探针假象，`obj==this`），降为观察项；D553 的派发深度上限已从硬编码 4 改成可调（默认 64） |
-| **本轮做过的** | **D568（把「打完了」这条链一路钉到 flat）**：① 反汇编 `WinLoseView@0`(24972)：`InitAsFlat`(29438) → `SetOnFinishFlatEvent`(29525) → 委托内容是 `this[2].SceneStack.Exit()`(29658)，即**胜负视图的唯一出口是 flat 播完**；② 顺着 `Parts@RegisterFlatEvent`(29505) 找到逐帧链路：`AFL_Parts_AddBeginUpdateEvent` → `Parts@OnUpdateFlat`(29553) → `IsMotionFlat`(29509) → `PE_IsPartsFlatEnd`；③ `XSYS4_FLATEND_STOP_IS_END=1` 首跑 **启动段 segfault** —— `PE_IsPartsFlatEnd` 的 stop 分支解引用 `root_state->stopped` 没判空，已改成 `(f->root_state && f->root_state->stopped)` 并重建（`src/parts/flat.c`，二进制 md5 `44094beac35aae21aa57be682b6e26e8`）；④ `r20`–`r23` 四轮真桌面真全屏（`0,0` + `1920x1080`）计数如上表所述 |
+| **本轮做过的** | **D572（r38：8 回合「攻+治疗」战术跑测，真桌面真全屏）**：`RunSelectedSkill`(24898)=31、`ProcessAttack`(24909)=16、`CheckEndBattle`(24955)=37、`RunWinLoseView`(25949)=19 —— 战斗可以反复进入结算，截图里确实出现结果文本（`得到了…金币 / 经验值`）与 `GAMEOVER`。但两条渲染缺口把流程按在原地：① `[act] loaded 'MessageWindow01:0' … (2 parts)` 之后有 **20 次** `MessageWindow01_talk:0 にパーツが見つかりません`，消息窗口的 talk 活动缺件，文本只堆叠不推进；② `Invalid CG name: シス／数字／幅１６／黄`（66 次）、`シス／卡牌／详情／技能下地`（62 次）等 **带全角 `／` 与全角数字的名字全部查不到**，贴图退化成绿色噪点。 |
 | **判据** | 画面一律用引擎自截图（`XSYS4_SHOT_DIR` + Alt+S，且 alt+s 前空 ≥1.5s，否则会丢帧）；层/归属看 `[ctrl] SetActive id=N -> idx=M` 与 `[ctrl] layer … parts:` 清单；HLL 进展看 `python3 tools/offline/hll_hotness.py --todo ../logs/live_<tag>.log` 的输出是否为 0 |
 
 > **卡点必须挂债标签**：§0「最大卡点」里的 `` `[TAG]` `` 必须**逐字存在**于
@@ -241,7 +241,7 @@ Rance10_Port/xsystem4/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex       
 ## 4. 诊断开关（全部默认关，门禁会检查）
 
 <!-- STATS:BEGIN 由 tools/gen-doc-numbers.py 生成，不要手改 -->
-**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **331**（未标注 1）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 144 / 32** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
+**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **331**（未标注 1）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 145 / 32** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
 <!-- STATS:END -->
 
 最常用的：
