@@ -10,10 +10,10 @@
 
 | | |
 |---|---|
-| **阶段** | **D569–D571 定性：胜负视图不是卡点。**`[recv]` 实测 `IsFinish::get`(29648)/`SceneStack@Exit`(29658)/`IsFinish::set`(29650) 的接收者**全部是真 `SceneStack`**（`stru=1117 nr=8`），`[rebuild]` 从未命中 SceneStack 方法 —— 没有陈旧句柄、没有 phantom 重建；`[phase]` 实测 `SceneBattlePhase`(733) 的 `m_sceneStack` 指向真栈且 `m7` 由 0→1。`getBattleResultType`(24975)=6、`RunWinLoseView`(25949)=2、`WinLoseView@Run`(24974)=2 —— **胜负结果与胜负视图构造、播放、退出都跑完了**。那 1800+ 次 `SceneStack@Exit`（`ret=0x3C4B4E`）是战斗相位 lambda 在栈已 finished 之后的**幂等重复调用**（注册后从不注销），不是卡点 |
-| **最大卡点** | **`[CG-NAME-MISSING]` `[BATTLE-FULL-RUN]`** **① UI/卡牌 CG 整套缺失**：`Invalid CG name` 115 条（`シス／卡牌／下地／其他所属`、`シス／卡牌／技能／魔法攻击`、`シス／卡牌／星` …）。D573 在 `src/parts/construction.c` 三处加了「全角 `／`、全角数字/字母 → ASCII」归一化回退（`XSYS4_CGNORM_DBG`），实测 **命中 0 次**、115 条依旧 ⇒ 这批资源在现有数据集里根本不存在，不是名字写法问题。**② `MessageWindow01_talk` 活动缺件**（20 次 `にパーツが見つかりません`），文本只堆叠、点击/键都不推进。 |
+| **阶段** | **D576 定性：缺名/缺件 = 归档键编码问题。** `afa`/`flat` 的条目名在库里一直是**原始 GBK 字节**（`afa_read_entry` 走 `make_string` 直拷），而 AIN 侧名字早被转成 UTF-8，于是所有非 ASCII 名字（`シス／卡牌／星` 等）系统性查不到、ASCII 名字照常命中 —— 这就是「只有非 ASCII 失败」的真因，不是数据集缺资源。D576 给 AFA 打开路径接 `afa_open_conv(..., conv_archive_name)`（内部 `sjis2utf`，跟随 `--encoding gbk`）；D576b 启动时按文件名规律自动挂载 `CG2~CG5`、`Flat2~Flat3`；D576c 在 `construction.c` 加「GBK 字节→UTF-8 + 半角假名→全角」多候选解析，并把命中的写法写回操作节点（`cg_resolve_name`） |
+| **最大卡点** | **`[BATTLE-FULL-RUN]` `[AP-SPHERE-MISS]` `[SCENE-OVERLAY]` `[TAG-TEXT]`** ① 缺名/缺件已清零：r54–r58 实测 `Invalid CG name` **0 条**（原 141）、`にパーツが見つかりません` **0 条**（原 40+），卡片/按钮/菜单贴图开始正常绘制；② 新的缺件点 `Game/Battle/Ap/BattleApSphere:0`（AP 球活动）在 r58 出现，`GetActivityPartsNumber`=0；③ 画面出现「标题页按钮 + 战斗 HUD」同屏叠加（`第二部/挑战模式/爱丽丝宅邸` 与 `前进/GAMEOVER/战斗开始`），场景切换与清理没走完；④ parts 文本里的 `[r,g,b]` 标签仍原样输出（parts 文本不走 `gfx_render_text`，剥离改动已回退） |
 | **次级卡点** | `[WAITFORCLICK]`（D551 已证「多栈实例错位」是探针假象，`obj==this`），降为观察项；D553 的派发深度上限已从硬编码 4 改成可调（默认 64） |
-| **本轮做过的** | **D572（r38：8 回合「攻+治疗」战术跑测，真桌面真全屏）**：`RunSelectedSkill`(24898)=31、`ProcessAttack`(24909)=16、`CheckEndBattle`(24955)=37、`RunWinLoseView`(25949)=19 —— 战斗可以反复进入结算，截图里确实出现结果文本（`得到了…金币 / 经验值`）与 `GAMEOVER`。但两条渲染缺口把流程按在原地：① `[act] loaded 'MessageWindow01:0' … (2 parts)` 之后有 **20 次** `MessageWindow01_talk:0 にパーツが見つかりません`，消息窗口的 talk 活动缺件，文本只堆叠不推进；② `Invalid CG name: シス／数字／幅１６／黄`（66 次）、`シス／卡牌／详情／技能下地`（62 次）等 **带全角 `／` 与全角数字的名字全部查不到**，贴图退化成绿色噪点。 |
+| **本轮做过的** | **D576（r49–r58，真桌面真全屏）**：r49 验证 PACT 名字修好后 `にパーツ` 由 40+ → 0；r50/r52 探针证明 `シス／卡牌／星`(id=621)、`シス／数字／幅１６／黄`(id=1900) 等确实在归档里；r54 归一化后 `Invalid CG name` 141 → 0，同时暴露 `build_draw_cut_cg` 断言崩溃；r55 把解析结果写回节点后断言消失、贴图出图；r58 最终二进制 `6dc7071a74196bd5a7a7ffa6762da1f0`：5 回合跑测 `Invalid CG`=0、`にパーツ`=0，但出现 `BattleApSphere:0` 缺件，退出时偶发 `corrupted size vs. prev_size`。推掉的旧线：`activity.c` 的 `_talk` 后缀回退（0 触发、已回退）、`text.c` 的色标剥离（parts 路径无效、已回退） |
 | **判据** | 画面一律用引擎自截图（`XSYS4_SHOT_DIR` + Alt+S，且 alt+s 前空 ≥1.5s，否则会丢帧）；层/归属看 `[ctrl] SetActive id=N -> idx=M` 与 `[ctrl] layer … parts:` 清单；HLL 进展看 `python3 tools/offline/hll_hotness.py --todo ../logs/live_<tag>.log` 的输出是否为 0 |
 
 > **卡点必须挂债标签**：§0「最大卡点」里的 `` `[TAG]` `` 必须**逐字存在**于
@@ -241,7 +241,7 @@ Rance10_Port/xsystem4/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex       
 ## 4. 诊断开关（全部默认关，门禁会检查）
 
 <!-- STATS:BEGIN 由 tools/gen-doc-numbers.py 生成，不要手改 -->
-**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **332**（未标注 1）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 146 / 33** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
+**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **337**（未标注 1）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 146 / 36** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
 <!-- STATS:END -->
 
 最常用的：

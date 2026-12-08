@@ -97,8 +97,40 @@ bool asset_exists(enum asset_type type, int id)
 	return assets[type]->exists_by_id(assets[type], id);
 }
 
+/* [D575c] 归档名字枚举用的上下文与回调。 */
+struct cg_list_ctx {
+	const char *sub;
+	int matched;
+	int shown;
+	int samples;
+};
+
+static void cg_list_cb(struct archive_data *data, void *_ctx)
+{
+	struct cg_list_ctx *ctx = (struct cg_list_ctx*)_ctx;
+	if (!data || !data->name)
+		return;
+	if (ctx->samples < 3) {
+		ctx->samples++;
+		NOTICE("[cgsample] '%s'", data->name);
+	}
+	if (ctx->sub && strstr(data->name, ctx->sub)) {
+		ctx->matched++;
+		if (ctx->shown < 12) {
+			ctx->shown++;
+			NOTICE("[cglist] '%s'", data->name);
+		}
+	}
+}
+
+/* [D575] 一次性探针：开机后第一次查 CG 时，把候选名字逐个查一遍。
+ * 用来判断「Missing CG」是名字写法/编码不匹配，还是归档里确实没有。 */
+static void cg_probe_once(void);
+
 bool asset_exists_by_name(enum asset_type type, const char *name, int *id_out)
 {
+	if (type == ASSET_CG)
+		cg_probe_once();
 	if (!assets[type])
 		return false;
 	if (!assets[type]->exists_by_name)
@@ -124,6 +156,68 @@ struct archive_data *asset_get_by_name(enum asset_type type, const char *name, i
 
 /* [D498] 精确匹配包装：不支持的管理器（ALD）安静返回 false/NULL，
  * 让调用方走自己的回退，而不是 ERROR 杀进程。 */
+static void cg_probe_once(void)
+{
+	static bool done = false;
+	if (done)
+		return;
+	done = true;
+	/* [D575b] 先把候选归档挂上，再探名字：用来排除「CG2~5 没装载」。 */
+	const char *extra = getenv("XSYS4_CG_EXTRA");
+	if (extra && *extra) {
+		char ebuf[512];
+		snprintf(ebuf, sizeof(ebuf), "%s", extra);
+		char *esave = NULL;
+		for (char *etok = strtok_r(ebuf, ",", &esave); etok;
+		     etok = strtok_r(NULL, ",", &esave)) {
+			bool eok = asset_manager_load_archive(ASSET_CG, etok);
+			NOTICE("[cgextra] '%s' -> %d", etok, eok);
+		}
+	}
+	/* [D575c] 列名字：看引擎侧真实键长什么样（编码、全角、扩展名）。 */
+	const char *lsub = getenv("XSYS4_CG_LISTSUB");
+	if (lsub && *lsub && assets[ASSET_CG]) {
+		struct asset_manager_afa *m = (struct asset_manager_afa*)assets[ASSET_CG];
+		struct cg_list_ctx ctx = { lsub, 0, 0, 0 };
+		int narch = 0;
+		for (int i = 0; i < MAX_ARCHIVES && m->archives[i]; i++) {
+			archive_for_each(&m->archives[i]->ar, cg_list_cb, &ctx);
+			narch++;
+		}
+		NOTICE("[cglist] sub='%s' matched=%d archives=%d", lsub, ctx.matched, narch);
+	}
+	const char *env = getenv("XSYS4_CG_PROBE");
+	const char *path = getenv("XSYS4_CG_PROBE_FILE");
+	if (path && *path) {
+		FILE *fp = fopen(path, "r");
+		if (fp) {
+			char line[512];
+			while (fgets(line, sizeof(line), fp)) {
+				size_t len = strlen(line);
+				while (len && (line[len-1] == '\n' || line[len-1] == '\r'))
+					line[--len] = 0;
+				if (!len)
+					continue;
+				int id = -1;
+				bool ok = asset_exists_by_name(ASSET_CG, line, &id);
+				NOTICE("[cgprobe] '%s' -> %d (id=%d)", line, ok, id);
+			}
+			fclose(fp);
+			return;
+		}
+	}
+	if (!env || !*env)
+		return;
+	char buf[2048];
+	snprintf(buf, sizeof(buf), "%s", env);
+	char *save = NULL;
+	for (char *tok = strtok_r(buf, "|", &save); tok; tok = strtok_r(NULL, "|", &save)) {
+		int id = -1;
+		bool ok = asset_exists_by_name(ASSET_CG, tok, &id);
+		NOTICE("[cgprobe] '%s' -> %d (id=%d)", tok, ok, id);
+	}
+}
+
 bool asset_exists_by_name_exact(enum asset_type type, const char *name, int *id_out)
 {
 	if (!assets[type] || !assets[type]->exists_by_name_exact)
@@ -213,6 +307,16 @@ static struct archive_data *ald_get_by_id(struct asset_manager *_manager, int id
 	return archive_get(manager->archive, id - 1);
 }
 
+/* [D576] 归档键是原始 GBK/SJIS 字节，必须先转 UTF-8 再进名字索引，
+ * 否则任何非 ASCII 名字（シス／カード／…）都查不到。 */
+static struct string *conv_archive_name(const char *src, size_t len)
+{
+	char *u = sjis2utf(src, len);
+	struct string *r = make_string(u, strlen(u));
+	free(u);
+	return r;
+}
+
 static bool afa_load_archive(struct asset_manager *_manager, const char *name)
 {
 	struct asset_manager_afa *manager = (struct asset_manager_afa*)_manager;
@@ -223,7 +327,7 @@ static bool afa_load_archive(struct asset_manager *_manager, const char *name)
 	snprintf(path, PATH_MAX, "%s.afa", name);
 
 	int error;
-	struct afa_archive *ar = afa_open(path, MMAP_IF_64BIT, &error);
+	struct afa_archive *ar = afa_open_conv(path, MMAP_IF_64BIT, &error, conv_archive_name);
 	if (!ar) {
 		snprintf(path, PATH_MAX, "%s.AFA", name);
 		ar = afa_open(path, MMAP_IF_64BIT, &error);
@@ -361,7 +465,7 @@ static void afa_init(enum asset_type type, char *file)
 		WARNING("Multiple asset archives for type %s", asset_strtype(type));
 
 	int error;
-	struct afa_archive *ar = afa_open(file, MMAP_IF_64BIT, &error);
+	struct afa_archive *ar = afa_open_conv(file, MMAP_IF_64BIT, &error, conv_archive_name);
 	if (!ar)
 		ERROR("Failed to open AFA file: %s", archive_strerror(error));
 
@@ -393,6 +497,11 @@ void asset_manager_init(void)
 	char *ald_filenames[ASSET_TYPE_MAX][ALD_FILEMAX] = {0};
 	int ald_count[ASSET_TYPE_MAX] = {0};
 	char *afa_filenames[ASSET_TYPE_MAX] = {0};
+	/* [D576b] Rance10 的 CG2~CG5 / Flat2~Flat3 不在 ini 里，也不由 AIN 逐个装载；
+	 * 按文件名规律把它们一并挂到对应类型下。 */
+	char *extra_cg[16] = {0};
+	char *extra_flat[16] = {0};
+	int nr_extra_cg = 0, nr_extra_flat = 0;
 
 	UDIR *dir;
 	char *d_name;
@@ -478,6 +587,16 @@ void asset_manager_init(void)
 				afa_filenames[ASSET_PACT] = path_join(config.game_dir, d_name);
 			} else if (!strcmp(type, "AFF.afa")) {
 				afa_filenames[ASSET_FLASH] = path_join(config.game_dir, d_name);
+			} else if (!strncmp(type, "CG", 2) && type[2] >= '0' && type[2] <= '9'
+			           && !strcmp(type + 3, ".afa") && nr_extra_cg < 16) {
+				char *p = path_join(config.game_dir, d_name);
+				p[strlen(p) - 4] = '\0';
+				extra_cg[nr_extra_cg++] = p;
+			} else if (!strncmp(type, "Flat", 4) && type[4] >= '0' && type[4] <= '9'
+			           && !strcmp(type + 5, ".afa") && nr_extra_flat < 16) {
+				char *p = path_join(config.game_dir, d_name);
+				p[strlen(p) - 4] = '\0';
+				extra_flat[nr_extra_flat++] = p;
 			}
 		} else if (!strcasecmp(ext, "fnl")) {
 			if (!config.fnl_path)
@@ -505,6 +624,16 @@ void asset_manager_init(void)
 	afa_init(ASSET_VOICE, afa_filenames[ASSET_VOICE]);
 	afa_init(ASSET_CG, afa_filenames[ASSET_CG]);
 	afa_init(ASSET_FLAT, afa_filenames[ASSET_FLAT]);
+	for (int i = 0; i < nr_extra_cg; i++) {
+		if (assets[ASSET_CG])
+			assets[ASSET_CG]->load_archive(assets[ASSET_CG], extra_cg[i]);
+		free(extra_cg[i]);
+	}
+	for (int i = 0; i < nr_extra_flat; i++) {
+		if (assets[ASSET_FLAT])
+			assets[ASSET_FLAT]->load_archive(assets[ASSET_FLAT], extra_flat[i]);
+		free(extra_flat[i]);
+	}
 	afa_init(ASSET_PACT, afa_filenames[ASSET_PACT]);
 	afa_init(ASSET_DATA, afa_filenames[ASSET_DATA]);
 	afa_init(ASSET_FLASH, afa_filenames[ASSET_FLASH]);

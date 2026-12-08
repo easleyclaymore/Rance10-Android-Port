@@ -14,6 +14,7 @@
 #include "system4.h"
 #include "system4/cg.h"
 #include "system4/string.h"
+#include "system4/utfsjis.h"
 
 #include "xsystem4.h"
 #include "asset_manager.h"
@@ -25,6 +26,126 @@
  * （`シス／数字／幅１６／黄`），而 .afa 索引里是 ASCII 写法。
  * 原样查不到时，把全角实心斜杠/数字/字母/全角空格折成 ASCII 再查一次。
  * 只对 ASSET_CG 生效，不动其它资产类型。 */
+
+/* [D576c] 实战里 CG 名有两种“野生形态”，都在这里收口：
+ *  1) 原始 GBK/SJIS 字节（不是合法 UTF-8），如 a5 b7 a5 b9 a3 af ...
+ *  2) 半角片假名 ｼｽ（U+FF7C/U+FF7D），归档键是全角 シス。
+ */
+static bool cg_utf8_valid(const char *str)
+{
+	const unsigned char *p = (const unsigned char*)str;
+	while (*p) {
+		if (*p < 0x80) { p++; continue; }
+		int n = (*p & 0xE0) == 0xC0 ? 1 : (*p & 0xF0) == 0xE0 ? 2 :
+		        (*p & 0xF8) == 0xF0 ? 3 : -1;
+		if (n < 0)
+			return false;
+		p++;
+		for (int i = 0; i < n; i++, p++) {
+			if ((*p & 0xC0) != 0x80)
+				return false;
+		}
+	}
+	return true;
+}
+
+static const struct { unsigned short half, full; } cg_kana_map[] = {
+	{ 0xFF61, 0x3002 },
+	{ 0xFF62, 0x300C },
+	{ 0xFF63, 0x300D },
+	{ 0xFF64, 0x3001 },
+	{ 0xFF65, 0x30FB },
+	{ 0xFF66, 0x30F2 },
+	{ 0xFF67, 0x30A1 },
+	{ 0xFF68, 0x30A3 },
+	{ 0xFF69, 0x30A5 },
+	{ 0xFF6A, 0x30A7 },
+	{ 0xFF6B, 0x30A9 },
+	{ 0xFF6C, 0x30E3 },
+	{ 0xFF6D, 0x30E5 },
+	{ 0xFF6E, 0x30E7 },
+	{ 0xFF6F, 0x30C3 },
+	{ 0xFF70, 0x30FC },
+	{ 0xFF71, 0x30A2 },
+	{ 0xFF72, 0x30A4 },
+	{ 0xFF73, 0x30A6 },
+	{ 0xFF74, 0x30A8 },
+	{ 0xFF75, 0x30AA },
+	{ 0xFF76, 0x30AB },
+	{ 0xFF77, 0x30AD },
+	{ 0xFF78, 0x30AF },
+	{ 0xFF79, 0x30B1 },
+	{ 0xFF7A, 0x30B3 },
+	{ 0xFF7B, 0x30B5 },
+	{ 0xFF7C, 0x30B7 },
+	{ 0xFF7D, 0x30B9 },
+	{ 0xFF7E, 0x30BB },
+	{ 0xFF7F, 0x30BD },
+	{ 0xFF80, 0x30BF },
+	{ 0xFF81, 0x30C1 },
+	{ 0xFF82, 0x30C4 },
+	{ 0xFF83, 0x30C6 },
+	{ 0xFF84, 0x30C8 },
+	{ 0xFF85, 0x30CA },
+	{ 0xFF86, 0x30CB },
+	{ 0xFF87, 0x30CC },
+	{ 0xFF88, 0x30CD },
+	{ 0xFF89, 0x30CE },
+	{ 0xFF8A, 0x30CF },
+	{ 0xFF8B, 0x30D2 },
+	{ 0xFF8C, 0x30D5 },
+	{ 0xFF8D, 0x30D8 },
+	{ 0xFF8E, 0x30DB },
+	{ 0xFF8F, 0x30DE },
+	{ 0xFF90, 0x30DF },
+	{ 0xFF91, 0x30E0 },
+	{ 0xFF92, 0x30E1 },
+	{ 0xFF93, 0x30E2 },
+	{ 0xFF94, 0x30E4 },
+	{ 0xFF95, 0x30E6 },
+	{ 0xFF96, 0x30E8 },
+	{ 0xFF97, 0x30E9 },
+	{ 0xFF98, 0x30EA },
+	{ 0xFF99, 0x30EB },
+	{ 0xFF9A, 0x30EC },
+	{ 0xFF9B, 0x30ED },
+	{ 0xFF9C, 0x30EF },
+	{ 0xFF9D, 0x30F3 },
+	{ 0xFF9E, 0x3099 },
+	{ 0xFF9F, 0x309A },
+};
+
+static char *cg_wide_kana(const char *name)
+{
+	const unsigned char *p = (const unsigned char*)name;
+	size_t cap = strlen(name) * 3 + 1;
+	char *out = xmalloc(cap);
+	size_t o = 0;
+	while (*p) {
+		int cp = -1, n = 0;
+		if (*p < 0x80) { cp = *p; n = 1; }
+		else if ((*p & 0xE0) == 0xC0) { cp = ((*p & 0x1F) << 6) | (p[1] & 0x3F); n = 2; }
+		else if ((*p & 0xF0) == 0xE0) { cp = ((*p & 0x0F) << 12) | ((p[1] & 0x3F) << 6) | (p[2] & 0x3F); n = 3; }
+		else { cp = *p; n = 1; }
+		for (size_t i = 0; i < sizeof(cg_kana_map)/sizeof(cg_kana_map[0]); i++) {
+			if (cg_kana_map[i].half == cp) { cp = cg_kana_map[i].full; break; }
+		}
+		if (cp < 0x80) {
+			out[o++] = cp;
+		} else if (cp < 0x800) {
+			out[o++] = 0xC0 | (cp >> 6);
+			out[o++] = 0x80 | (cp & 0x3F);
+		} else {
+			out[o++] = 0xE0 | (cp >> 12);
+			out[o++] = 0x80 | ((cp >> 6) & 0x3F);
+			out[o++] = 0x80 | (cp & 0x3F);
+		}
+		p += n;
+	}
+	out[o] = '\0';
+	return out;
+}
+
 static char *cg_name_normalize(const char *s)
 {
 	size_t n = strlen(s), o = 0;
@@ -58,18 +179,56 @@ static char *cg_name_normalize(const char *s)
 }
 
 /* 先原样查，失败再归一化查；命中时打一条 [cgnorm] 便于核对。 */
-static bool cg_asset_exists(const char *name, int *id_out)
+/* 返回归档里真实存在的那个写法（静态缓冲，调用方立即拷贝进 struct string）。 */
+static const char *cg_resolve_name(const char *name, int *id_out)
 {
-	if (asset_exists_by_name(ASSET_CG, name, id_out))
-		return true;
-	char *norm = cg_name_normalize(name);
-	if (!norm)
-		return false;
-	bool ok = asset_exists_by_name(ASSET_CG, norm, id_out);
-	if (ok && getenv("XSYS4_CGNORM_DBG"))
-		NOTICE("[cgnorm] '%s' -> '%s'", display_sjis0(name), norm);
+	static char buf[2048];
+	buf[0] = '\0';
+
+	if (asset_exists_by_name(ASSET_CG, name, id_out)) {
+		snprintf(buf, sizeof(buf), "%s", name);
+		return buf;
+	}
+
+	char *utf = NULL;
+	if (!cg_utf8_valid(name)) {
+		utf = sjis2utf(name, 0);
+		if (asset_exists_by_name(ASSET_CG, utf, id_out)) {
+			if (getenv("XSYS4_CGNORM_DBG"))
+				NOTICE("[cgutf8] -> '%s'", utf);
+			snprintf(buf, sizeof(buf), "%s", utf);
+			free(utf);
+			return buf;
+		}
+	}
+
+	const char *src = utf ? utf : name;
+	char *wide = cg_wide_kana(src);
+	char *norm = cg_name_normalize(src);
+	char *wide_norm = cg_name_normalize(wide);
+	const char *hit = NULL;
+
+	if (asset_exists_by_name(ASSET_CG, wide, id_out)) {
+		hit = wide;
+		if (getenv("XSYS4_CGNORM_DBG"))
+			NOTICE("[cgkana] '%s' -> '%s'", display_sjis0(name), wide);
+	} else if (norm && asset_exists_by_name(ASSET_CG, norm, id_out)) {
+		hit = norm;
+		if (getenv("XSYS4_CGNORM_DBG"))
+			NOTICE("[cgnorm] '%s' -> '%s'", display_sjis0(name), norm);
+	} else if (wide_norm && asset_exists_by_name(ASSET_CG, wide_norm, id_out)) {
+		hit = wide_norm;
+		if (getenv("XSYS4_CGNORM_DBG"))
+			NOTICE("[cgwk] '%s' -> '%s'", display_sjis0(name), wide_norm);
+	}
+
+	if (hit)
+		snprintf(buf, sizeof(buf), "%s", hit);
+	free(wide);
 	free(norm);
-	return ok;
+	free(wide_norm);
+	free(utf);
+	return hit ? buf : NULL;
 }
 
 static struct parts_construction_process *get_cproc(int parts_no, int state)
@@ -145,7 +304,16 @@ bool PE_AddCreateCGToProcess(int parts_no, struct string *cg_name, int state)
 	if (!parts_state_valid(--state))
 		return false;
 
-	if (!cg_asset_exists(cg_name->text, NULL)) {
+	const char *cg_ok = cg_resolve_name(cg_name->text, NULL);
+	if (!cg_ok) {
+		/* [D576c] 名字到底以什么字节存在内存里（UTF-8 还是原始 GBK）。 */
+		if (getenv("XSYS4_CG_HEX_DBG")) {
+			const unsigned char *p = (const unsigned char*)cg_name->text;
+			char hx[128] = {0};
+			for (size_t i = 0; i < 20 && p[i]; i++)
+				snprintf(hx + i*3, 4, "%02x ", p[i]);
+			NOTICE("[cghex] len=%zu bytes=%s", strlen(cg_name->text), hx);
+		}
 		WARNING("Invalid CG name: %s", display_sjis0(cg_name->text));
 		return false;
 	}
@@ -153,7 +321,7 @@ bool PE_AddCreateCGToProcess(int parts_no, struct string *cg_name, int state)
 	struct parts_construction_process *cproc = get_cproc(parts_no, state);
 	struct parts_cp_op *op = xcalloc(1, sizeof(struct parts_cp_op));
 	op->type = PARTS_CP_CG;
-	op->cg.name = string_ref(cg_name);
+	op->cg.name = make_string(cg_ok, strlen(cg_ok));
 	parts_add_cp_op(cproc, op);
 	return true;
 }
@@ -273,7 +441,16 @@ bool PE_AddDrawCutCGToPartsConstructionProcess(int parts_no, struct string *cg_n
 	if (!parts_state_valid(--state))
 		return false;
 
-	if (!cg_asset_exists(cg_name->text, NULL)) {
+	const char *cg_ok = cg_resolve_name(cg_name->text, NULL);
+	if (!cg_ok) {
+		/* [D576c] 名字到底以什么字节存在内存里（UTF-8 还是原始 GBK）。 */
+		if (getenv("XSYS4_CG_HEX_DBG")) {
+			const unsigned char *p = (const unsigned char*)cg_name->text;
+			char hx[128] = {0};
+			for (size_t i = 0; i < 20 && p[i]; i++)
+				snprintf(hx + i*3, 4, "%02x ", p[i]);
+			NOTICE("[cghex] len=%zu bytes=%s", strlen(cg_name->text), hx);
+		}
 		WARNING("Invalid CG name: %s", display_sjis0(cg_name->text));
 		return false;
 	}
@@ -282,7 +459,7 @@ bool PE_AddDrawCutCGToPartsConstructionProcess(int parts_no, struct string *cg_n
 	struct parts_cp_op *op = xcalloc(1, sizeof(struct parts_cp_op));
 	op->type = PARTS_CP_DRAW_CUT_CG;
 	op->cut_cg = (struct parts_cp_cut_cg) {
-		.cg_name = string_ref(cg_name),
+		.cg_name = make_string(cg_ok, strlen(cg_ok)),
 		.dx = dx, .dy = dy, .dw = dw, .dh = dh,
 		.sx = sx, .sy = sy, .sw = sw, .sh = sh,
 		.interp_type = interp_type
@@ -298,7 +475,16 @@ bool PE_AddCopyCutCGToPartsConstructionProcess(int parts_no, struct string *cg_n
 	if (!parts_state_valid(--state))
 		return false;
 
-	if (!cg_asset_exists(cg_name->text, NULL)) {
+	const char *cg_ok = cg_resolve_name(cg_name->text, NULL);
+	if (!cg_ok) {
+		/* [D576c] 名字到底以什么字节存在内存里（UTF-8 还是原始 GBK）。 */
+		if (getenv("XSYS4_CG_HEX_DBG")) {
+			const unsigned char *p = (const unsigned char*)cg_name->text;
+			char hx[128] = {0};
+			for (size_t i = 0; i < 20 && p[i]; i++)
+				snprintf(hx + i*3, 4, "%02x ", p[i]);
+			NOTICE("[cghex] len=%zu bytes=%s", strlen(cg_name->text), hx);
+		}
 		WARNING("Invalid CG name: %s", display_sjis0(cg_name->text));
 		return false;
 	}
@@ -307,7 +493,7 @@ bool PE_AddCopyCutCGToPartsConstructionProcess(int parts_no, struct string *cg_n
 	struct parts_cp_op *op = xcalloc(1, sizeof(struct parts_cp_op));
 	op->type = PARTS_CP_COPY_CUT_CG;
 	op->cut_cg = (struct parts_cp_cut_cg) {
-		.cg_name = string_ref(cg_name),
+		.cg_name = make_string(cg_ok, strlen(cg_ok)),
 		.dx = dx, .dy = dy, .dw = dw, .dh = dh,
 		.sx = sx, .sy = sy, .sw = sw, .sh = sh,
 		.interp_type = interp_type
@@ -506,7 +692,10 @@ static bool build_draw_cut_cg(struct parts_construction_process *cproc, struct p
 	}
 
 	struct cg *cg = asset_cg_load_by_name(op->cg_name->text, NULL);
-	assert(cg);
+	if (!cg) {
+		WARNING("CG load failed: %s", display_utf0(op->cg_name->text));
+		return false;
+	}
 
 	Texture src;
 	gfx_init_texture_with_cg(&src, cg);

@@ -35,7 +35,9 @@ static struct string *buffer_read_flat_string(struct buffer *r)
 	}
 
 
-	struct string *s = make_string(buffer_strdata(r), len);
+	char *u = sjis2utf(buffer_strdata(r), len);
+	struct string *s = make_string(u, strlen(u));
+	free(u);
 	buffer_skip(r, len);
 	buffer_align(r, 4);
 	return s;
@@ -514,7 +516,9 @@ static bool parse_library(struct flat *fl, struct flat_library *lib, struct buff
 			tmp[i] = src[i] ^ 0x55;
 		}
 
-		lib->name = make_string((char*)tmp, size);
+		char *u = sjis2utf((char*)tmp, size);
+		lib->name = make_string(u, strlen(u));
+		free(u);
 		free(tmp);
 
 		buffer_skip(r, size);

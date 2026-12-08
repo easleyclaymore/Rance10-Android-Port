@@ -287,3 +287,8 @@ XSYS4_BADRECV_DBG	[诊断] CALLMETHOD 的接收者不是结构体页时告警（
 XSYS4_RECV_WATCH	[诊断] `<fno,...>` 打印这些方法接收者的真实槽号与结构名，用来比较 Exit/Join 是否落在同一实例
 XSYS4_PHASE_DUMP	[诊断] 每秒打印所有 SceneBattlePhase 实例的 m_sceneStack 指向的槽与真实页类型/m7
 XSYS4_CGNORM_DBG	CG 名归一化回退命中时打 [cgnorm]（D573）
+XSYS4_CG_LISTSUB	[D575] 列归档里含指定子串的 CG 名（排查编码/命名）
+XSYS4_CG_EXTRA	[D576] CG 诊断开关（默认关）
+XSYS4_CG_HEX_DBG	[D576] CG 诊断开关（默认关）
+XSYS4_CG_PROBE	[D576] CG 诊断开关（默认关）
+XSYS4_CG_PROBE_FILE	[D576] CG 诊断开关（默认关）

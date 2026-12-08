@@ -6,7 +6,7 @@
 新增开关必须带一行用途说明，否则本表会显示 `—`，
 它同时是一个可量化的债：`tools/gen-switches.py --check` 的返回值就是未标注数量。
 
-共 **332** 个开关，其中 **1** 个没有就近注释。
+共 **337** 个开关，其中 **1** 个没有就近注释。
 
 **用途一栏的两种来源**：
 
@@ -150,12 +150,17 @@
 | 其它 | `XSYS4_CB_NO_GATE` | `src/parts/parts.c:331` | [D517r A/B 回退] =1 关掉 checkbox 的 click_pending 保护门（Begin 推送不再跳过刚点过的部件），复现全屏生效链死循环用 |
 | 其它 | `XSYS4_CB_READ_DBG` | `src/parts/parts.c:409` | [取证] AIN 轮询读 checkbox 状态（[cbr] read no=N -> V，7353 → PE_PollCheckBoxChecked），定位生效链断点。D517r 起探针在轮询函数里；引擎内部读（渲染）不打。配额 400 条，配置页 ~1 秒打满——全程判据用 [gfx] 落痕 |
 | 其它 | `XSYS4_CB_SET_DBG` | `src/parts/parts.c:360` | [取证] PE_CheckBoxChecked 调用（[cbset] no=N checked=V），判断 AIN 同步的勾选态 |
-| 其它 | `XSYS4_CGNORM_DBG` | `src/parts/construction.c:69` | CG 名归一化回退命中时打 [cgnorm]（D573） |
+| 其它 | `XSYS4_CGNORM_DBG` | `src/parts/construction.c:197` | CG 名归一化回退命中时打 [cgnorm]（D573） |
 | 其它 | `XSYS4_CGSET_DBG` | `src/parts/parts.c:2641` | [诊断] 打印每次 `SetPartsCG`（部件号 / 状态 / 图名），回答「AIN 到底给谁换过图」 |
 | 其它 | `XSYS4_CG_AREA_DBG` | `src/parts/render.c:709` | [D292 诊断] 只对面积够大的部件（立绘 1920x1080 量级，w 或 h >= 400）打印纹理尺寸 / 部件 w,h / surface_area / 最终采样 r；用来区分「立绘只画出一部分」是采样区域退化（r.w 或 r.h 为 0）还是纹理本身不对 |
 | 其它 | `XSYS4_CG_EXIST_DBG` | `src/hll/CGManager.c:49` | [D292 诊断] 打印 `CGManager.IsExist` 的每次询问与结果；值=1 打全部，值=子串只打含该 UTF-8 子串的名字（如 `=希露`）。用来回答「AIN 到底问过哪个 CG 名、引擎答了什么」——立绘回退成 `立／？？？` 时必须先确认 AIN 问过 `立／希露／基本` |
-| 其它 | `XSYS4_CG_MISS_DBG` | `src/asset_manager.c:159` | [D292 诊断] 只打印 **未命中** 的 CG 名（`[cgmiss]`，按名字去重）与按名装载/解码失败（`[cgload] LOAD FAILED` / `DECODE FAILED`）。这是定位「立绘缺图」第二条路径的探针：渲染层已经看不到原名，只有这里留着 |
+| 其它 | `XSYS4_CG_EXTRA` | `src/asset_manager.c:166` | [D576] CG 诊断开关（默认关） |
+| 其它 | `XSYS4_CG_HEX_DBG` | `src/parts/construction.c:310` | [D576] CG 诊断开关（默认关） |
+| 其它 | `XSYS4_CG_LISTSUB` | `src/asset_manager.c:178` | [D575] 列归档里含指定子串的 CG 名（排查编码/命名） |
+| 其它 | `XSYS4_CG_MISS_DBG` | `src/asset_manager.c:253` | [D292 诊断] 只打印 **未命中** 的 CG 名（`[cgmiss]`，按名字去重）与按名装载/解码失败（`[cgload] LOAD FAILED` / `DECODE FAILED`）。这是定位「立绘缺图」第二条路径的探针：渲染层已经看不到原名，只有这里留着 |
 | 其它 | `XSYS4_CG_MISS_STACK` | `src/hll/CGManager.c:83` | [D292 诊断] 配合 CG_MISS_DBG，在每个未命中的 CG 名后面打一次 AIN 调用栈；用来抓「是谁在问这个不存在的名字」（占位图 `？？？` 的调用方） |
+| 其它 | `XSYS4_CG_PROBE` | `src/asset_manager.c:189` | [D576] CG 诊断开关（默认关） |
+| 其它 | `XSYS4_CG_PROBE_FILE` | `src/asset_manager.c:190` | [D576] CG 诊断开关（默认关） |
 | 其它 | `XSYS4_CG_SPRITE_DBG` | `src/parts/render.c:762` | [诊断] 配合 CG_SPRITE_PATH：打印走精灵路径的大矩形（no/di/pr/filt/a） |
 | 其它 | `XSYS4_CG_SPRITE_PATH` | `src/parts/render.c:758` | [诊断] 宽≥1900 且高 250..600 的 CG 改走精灵路径（`gfx_render_texture`）。实测与 parts 着色器路径**结果一致**（`s92` vs `s104` 逐像素几乎相同），说明底板一直在正常绘制，保留供以后遇到真·着色器问题时对照 |
 | 其它 | `XSYS4_CONSTRUCT_776` | `src/hll/PartsEngine.c:593` | =0 把 AddPartsConstructionProcess(776) 退回空桩，用于卡片合成 A/B |
