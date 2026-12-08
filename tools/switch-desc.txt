@@ -280,3 +280,4 @@ XSYS4_CLICK_EVERY	[input] <start_ms>:<interval_ms>:<parts_no> 每 interval 重�
 XSYS4_PEV_DEPTH	[vm] 点击派发递归深度上限（默认 64）；战斗回合是合法深层嵌套，每回合 +1 层（D553）
 XSYS4_SP_WATCH_MAX	[vm 诊断] XSYS4_SP_WATCH 每函数的逐指令打印上限（默认 400）；看长函数第二轮循环的分支走向时要放大
 XSYS4_ARR_REALLOC_CTOR	[hll] =1 时 Array.Realloc 增长路径按结构类型构造新元素（跑构造函数）；默认 0 沿用「只置 -1」（D557）
+XSYS4_LSB_BAND	[parts] =0 回退「子树包含」旧判据；默认按「卡矩形上下半区」判技能按钮命中（上半 m0=0 攻击 / 下半 m0=1 治疗），一张卡两个技能位不再互抢

@@ -6,7 +6,7 @@
 新增开关必须带一行用途说明，否则本表会显示 `—`，
 它同时是一个可量化的债：`tools/gen-switches.py --check` 的返回值就是未标注数量。
 
-共 **323** 个开关，其中 **0** 个没有就近注释。
+共 **324** 个开关，其中 **0** 个没有就近注释。
 
 **用途一栏的两种来源**：
 
@@ -16,9 +16,9 @@
 | 分组 | 开关 | 位置 | 用途 |
 |---|---|---|---|
 | 断点与快照 | `XSYS4_CALL_TRACE` | `src/vm.c:1155` | 逗号分隔的 AIN 函数号；命中时打印调用点与返回地址（"有没有被调到"的第一手证据） |
-| 断点与快照 | `XSYS4_CALL_TRACE_TOTAL` | `src/vm.c:8511` | [诊断] 退出时汇总 `XSYS4_CALL_TRACE` 各函数的**真实调用次数**（不受"每 fno 8 站点 + 每 200 次一条"的打印限流影响）。**凡是要断言"某函数跑了 N 次"，必须用这个** —— D280/D281 两次把日志条数当次数，把 `View_Update` 的 1504 次误读成 10 次、把 `OnUpdate` 的 150 次误读成 0 次 |
+| 断点与快照 | `XSYS4_CALL_TRACE_TOTAL` | `src/vm.c:8562` | [诊断] 退出时汇总 `XSYS4_CALL_TRACE` 各函数的**真实调用次数**（不受"每 fno 8 站点 + 每 200 次一条"的打印限流影响）。**凡是要断言"某函数跑了 N 次"，必须用这个** —— D280/D281 两次把日志条数当次数，把 `View_Update` 的 1504 次误读成 10 次、把 `OnUpdate` 的 150 次误读成 0 次 |
 | 断点与快照 | `XSYS4_CENSUS` | `src/vm.c:1874` | 按函数做调用普查（与 FN_DUMP 互补） |
-| 断点与快照 | `XSYS4_DUMP_AT` | `src/vm.c:4933` | 在 `<十六进制地址>[,最多几次]` 处停下，打印帧名、this 各成员、局部变量和操作数栈 |
+| 断点与快照 | `XSYS4_DUMP_AT` | `src/vm.c:4984` | 在 `<十六进制地址>[,最多几次]` 处停下，打印帧名、this 各成员、局部变量和操作数栈 |
 | 断点与快照 | `XSYS4_FN_DUMP` | `src/vm.c:1289` | 函数调用次数统计与慢函数排行 |
 | 断点与快照 | `XSYS4_FN_DUMP_ALL` | `src/vm.c:1305` | 统计时不做前 N 次闸门，低频函数也全打 |
 | 断点与快照 | `XSYS4_FN_DUMP_FSALL` | `src/vm.c:2223` | [诊断] 配合 FN_DUMP_FSSCAN：连点击委托为空的 FunctionSet 也打出来 |
@@ -42,27 +42,27 @@
 | 容器与内存 | `XSYS4_DF_DBG` | `src/heap.c:216` | 委托释放路径诊断 |
 | 容器与内存 | `XSYS4_DF_FREE_DBG` | `src/heap.c:325` | 委托释放的逐次释放诊断 |
 | 容器与内存 | `XSYS4_DF_MAX` | `src/heap.c:219` | 委托释放的最大迭代次数（防死循环） |
-| 容器与内存 | `XSYS4_DGA_DROP` | `src/vm.c:7264` | [诊断] 只在「DG_ASSIGN 目标是空槽、而源委托里有条目」时打 `[dgadrop]`（D324，实测 0 次 = 没有委托被丢） |
+| 容器与内存 | `XSYS4_DGA_DROP` | `src/vm.c:7315` | [诊断] 只在「DG_ASSIGN 目标是空槽、而源委托里有条目」时打 `[dgadrop]`（D324，实测 0 次 = 没有委托被丢） |
 | 容器与内存 | `XSYS4_DGIDX_DBG` | `src/parts/parts.c:202` | [诊断] 逐次打印 `SetDelegateIndex` / `GetDelegateIndex`（部件↔委托索引绑定），用来判「绑定过没有、读回还是不是原值」（D320） |
-| 容器与内存 | `XSYS4_DGNEW_DBG` | `src/vm.c:7408` | [诊断] 打印每次 `DG_NEW_FROM_METHOD` 的 (obj, fun, ip)。判「某个事件委托到底有没有被建出来」（D325） |
-| 容器与内存 | `XSYS4_DGNEW_FUN` | `src/vm.c:7416` | [vm 诊断] 配合 XSYS4_DGNEW_DBG，只打印该函数号的 DG_NEW_FROM_METHOD 捕获（obj/fun/ip），过滤掉早期场景噪音 |
-| 容器与内存 | `XSYS4_DGPLUSA_DBG` | `src/vm.c:7320` | 〔摘〕[D119 探针] 看看到底是哪张委托页收到了 OK/Cancel 两段 lambda |
-| 容器与内存 | `XSYS4_DGPLUSA_MAX` | `src/vm.c:7324` | 〔摘〕前 400 条会被 startup 的 CParts@Attach 占满。 |
+| 容器与内存 | `XSYS4_DGNEW_DBG` | `src/vm.c:7459` | [诊断] 打印每次 `DG_NEW_FROM_METHOD` 的 (obj, fun, ip)。判「某个事件委托到底有没有被建出来」（D325） |
+| 容器与内存 | `XSYS4_DGNEW_FUN` | `src/vm.c:7467` | [vm 诊断] 配合 XSYS4_DGNEW_DBG，只打印该函数号的 DG_NEW_FROM_METHOD 捕获（obj/fun/ip），过滤掉早期场景噪音 |
+| 容器与内存 | `XSYS4_DGPLUSA_DBG` | `src/vm.c:7371` | 〔摘〕[D119 探针] 看看到底是哪张委托页收到了 OK/Cancel 两段 lambda |
+| 容器与内存 | `XSYS4_DGPLUSA_MAX` | `src/vm.c:7375` | 〔摘〕前 400 条会被 startup 的 CParts@Attach 占满。 |
 | 容器与内存 | `XSYS4_DG_ALPHA_NO_GATE` | `src/parts/input.c:725` | [D522e A/B 回退] =1 恢复 D498 无条件 delegate 捕获（默认：挂回调且 alpha>0 才捕获，修 a=0 隐形窗吃点击） |
 | 容器与内存 | `XSYS4_DG_APPEND_DBG` | `src/page.c:1087` | [诊断] 委托追加/丢弃各打一条（obj/fun/dst_nr）。用来分辨「没注册」和「注册被静默丢掉」 |
-| 容器与内存 | `XSYS4_DG_ASSIGN_DBG` | `src/vm.c:7248` | 委托赋值诊断 |
-| 容器与内存 | `XSYS4_DG_ASSIGN_NULLALLOC` | `src/vm.c:7289` | `=1` 让 `DG_ASSIGN` 在目标为空槽时分配新页并写回成员（D324 的 A/B，**已证伪**，默认关） |
+| 容器与内存 | `XSYS4_DG_ASSIGN_DBG` | `src/vm.c:7299` | 委托赋值诊断 |
+| 容器与内存 | `XSYS4_DG_ASSIGN_NULLALLOC` | `src/vm.c:7340` | `=1` 让 `DG_ASSIGN` 在目标为空槽时分配新页并写回成员（D324 的 A/B，**已证伪**，默认关） |
 | 容器与内存 | `XSYS4_DG_CALL_DBG` | `src/vm.c:2118` | 委托调用诊断 |
 | 容器与内存 | `XSYS4_DG_DBG` | `src/hll/Delegate.c:65` | 委托（Delegate）诊断总开关 |
 | 容器与内存 | `XSYS4_DG_DRIFT` | `src/vm.c:1981` | 委托页"漂移"检测（指向了不该指的对象） |
 | 容器与内存 | `XSYS4_DG_GC_DBG` | `src/page.c:1121` | [诊断] 委托被 delegate_numof 的 GC 丢弃时打一条（obj/fun/seq）。分辨「没注册」与「注册了又被丢掉」 |
 | 容器与内存 | `XSYS4_DG_GET_DBG` | `src/page.c:1221` | 委托取值诊断 |
 | 容器与内存 | `XSYS4_DG_KEEPALIVE` | `src/page.c:1054` | 委托页保活（防止被提前回收） |
-| 容器与内存 | `XSYS4_DG_LAZY` | `src/vm.c:7359` | 成员里的委托槽为空时惰性建页（NetworkConfirmation 的 OK/Cancel 靠它） |
+| 容器与内存 | `XSYS4_DG_LAZY` | `src/vm.c:7410` | 成员里的委托槽为空时惰性建页（NetworkConfirmation 的 OK/Cancel 靠它） |
 | 容器与内存 | `XSYS4_DG_MISS_DBG` | `src/vm.c:2088` | 委托 miss（找不到目标）时打印 |
 | 容器与内存 | `XSYS4_DG_MISS_FILTER` | `src/vm.c:2092` | 收窄 DG_MISS 输出 |
 | 容器与内存 | `XSYS4_DG_PAGE_DBG` | `src/vm.c:2029` | 委托页生命周期诊断 |
-| 容器与内存 | `XSYS4_MEM_STAT` | `src/vm.c:7796` | 堆内存与 RSS 实时统计 |
+| 容器与内存 | `XSYS4_MEM_STAT` | `src/vm.c:7847` | 堆内存与 RSS 实时统计 |
 | 呈现与输入 | `XSYS4_ACTIVE_CTRL_SET` | `src/parts/parts.c:4891` | `=0` 把 `PartsEngine.SetActiveController` 退回空实现（D312 前行为）。默认真设置活动层 |
 | 呈现与输入 | `XSYS4_ACTIVE_PARTS` | `src/parts/input.c:134` | [诊断] `PartsEngine.GetActiveParts` 返回光标指向的部件（默认开，D309）。`=0` 回退到旧桩（恒 0） |
 | 呈现与输入 | `XSYS4_ACT_BUILD_DBG` | `src/parts/activity.c:1731` | [诊断] 打印每个 activity 部件的 `no/name/parent/type`（前 3000 条）。用来把运行时部件号对号到 XML 里的名字，例如 `900000397 = ButtonDeffence` |
@@ -75,9 +75,9 @@
 | 呈现与输入 | `XSYS4_ACT_RELEASE_DGLIST_DBG` | `src/parts/activity.c:1898` | [诊断] 打印每次 ReleaseActivity 释放的活动名、部件数与实际写回 EraseNumberList 的委托下标个数；用来证明 D270 的修复不是死代码（个数恒 0 就说明出参本来没被 AIN 用） |
 | 呈现与输入 | `XSYS4_ACT_STEP` | `src/vm.c:1453` | 〔摘〕十几个，TextButton 等也是「活动」）。 |
 | 呈现与输入 | `XSYS4_CLICK_ANY` | `src/parts/input.c:791` | [诊断/已证否] 点击捕获改为「非 flat 一律可捕获」。实测 EndInput 直接变 0（无效部件先消费点击）——保留仅作反例 |
-| 呈现与输入 | `XSYS4_CLICK_AT` | `src/vm.c:7599` | [input] <ms>:<parts_no>[,<ms>:<no>...] 启动后按**部件号**注入点击（绕过命中测试/层过滤，走 AIN 委托通道）；战斗操作键 ButtonTurnEnd 等 0x0 命中盒只能这样点 |
+| 呈现与输入 | `XSYS4_CLICK_AT` | `src/vm.c:7650` | [input] <ms>:<parts_no>[,<ms>:<no>...] 启动后按**部件号**注入点击（绕过命中测试/层过滤，走 AIN 委托通道）；战斗操作键 ButtonTurnEnd 等 0x0 命中盒只能这样点 |
 | 呈现与输入 | `XSYS4_CLICK_BUBBLE` | `src/parts/input.c:694` | [诊断/已证否] 子部件被点时向父链再发一份 CLICK。s98 实测对面板关闭无效（12 次点击仍只 1 次捕获），说明断点是捕获而非冒泡 |
-| 呈现与输入 | `XSYS4_CLICK_EVERY` | `src/vm.c:7617` | [input] <start_ms>:<interval_ms>:<parts_no> 每 interval 重复注入同一点击（回合推进用；按钮不可用时点击无副作用） |
+| 呈现与输入 | `XSYS4_CLICK_EVERY` | `src/vm.c:7668` | [input] <start_ms>:<interval_ms>:<parts_no> 每 interval 重复注入同一点击（回合推进用；按钮不可用时点击无副作用） |
 | 呈现与输入 | `XSYS4_CLICK_FLOW` | `src/parts/input.c:658` | 〔摘〕「点击号被读到之前是不是已经被 EndInput 清掉了」。 |
 | 呈现与输入 | `XSYS4_CLICK_LATCH` | `src/parts/input.c:110` | [input 实验] =1 点击号保留到被 GetClickNumber 读走（默认关：A/B 实测会让 CLICKED 从 5 掉到 1） |
 | 呈现与输入 | `XSYS4_CLICK_NEEDS_SHAPE` | `src/parts/input.c:484` | [D338 默认生效，=0 关闭] 让「画不出像素」的部件退出 hover 拦截与点击捕获（w/h<=0 / PARTS_UNINITIALIZED / 铺满全屏的 PARTS_LAYOUT_BOX）。转正依据：bt30/bt31 下第一章照常到战斗，点角色卡能落到真正按钮件上，AIN 随即弹出技能选择列表。注意只排除**全屏**布局盒——一刀切排除布局盒会让选项按钮失效（bt23 进不了战斗） |
@@ -115,13 +115,13 @@
 | 自动化后门 | `XSYS4_AUTO_CLICK` | `src/vm.c:2847` | [D378 诊断，默认关] `<ms>[:<x>,<y>][:r]` 每隔 ms 在**引擎内**合成一次点击（mouse_inject_click，不经过 xdotool）。位置缺省为视图中心，`:r` 发右键。给「靠点击喂帧」的 ADV/战斗演出用 |
 | 自动化后门 | `XSYS4_AUTO_CLICK_DELAY` | `src/vm.c:2905` | [D378 诊断，默认关] `XSYS4_AUTO_CLICK` 的启动延迟（毫秒）；标题那几步必须靠 RANCE10_LIVE_SEQ 精确点击，自动点击在旁边乱点会把标题菜单开开关关 |
 | 自动化后门 | `XSYS4_AUTO_CLICK_N` | `src/vm.c:2859` | 〔摘〕不收敛。设 N=位置数 即「每个位置点一次」，序列完全确定。 |
-| 自动化后门 | `XSYS4_AUTO_MAP` | `src/vm.c:7850` | 无头跑测后门：自动推进到任务地图 |
-| 自动化后门 | `XSYS4_AUTO_MAP_DELAY` | `src/vm.c:7851` | 后门延迟（毫秒） |
+| 自动化后门 | `XSYS4_AUTO_MAP` | `src/vm.c:7901` | 无头跑测后门：自动推进到任务地图 |
+| 自动化后门 | `XSYS4_AUTO_MAP_DELAY` | `src/vm.c:7902` | 后门延迟（毫秒） |
 | 自动化后门 | `XSYS4_AUTO_MAP_ROUTE` | `src/vm.c:1653` | [后门] 地图稳定后直调 SceneQuestMap@StartMoveRoute(23606)，毫秒=延迟；写成 `<ms>:<repeat_ms>` 则周期性反复推路线（一章的剧情/战斗都是「地图→移动→事件」，单次只能推一个事件） |
 | 自动化后门 | `XSYS4_AUTO_PARTY` | `src/vm.c:1648` | 无头跑测后门：自动推进到部队编成 |
 | 自动化后门 | `XSYS4_AUTO_PARTY_CLOSE` | `src/vm.c:1673` | [后门] 卡片视图就绪后直调 SceneParty@Close(24301)，验证编队出口；=1 开启 |
 | 自动化后门 | `XSYS4_AUTO_PARTY_DELAY` | `src/vm.c:1649` | 后门延迟（毫秒） |
-| 自动化后门 | `XSYS4_AUTO_RUNPARTY` | `src/vm.c:7938` | [后门] 地图起来后直接调 Scenes::RunParty(1)，绕开地图 UI 直进编队界面；值=延迟毫秒 |
+| 自动化后门 | `XSYS4_AUTO_RUNPARTY` | `src/vm.c:7989` | [后门] 地图起来后直接调 Scenes::RunParty(1)，绕开地图 UI 直进编队界面；值=延迟毫秒 |
 | 自动化后门 | `XSYS4_AUTO_SKILL` | `src/vm.c:3009` | [D349/D373 诊断，默认关] 值=`<frames>[:<x>,<y>|:#<index>|:card|:cards|:cast|:casts]`。到点后派发技能卡：给坐标按子树选卡、`#n` 按序号、`card`/`cards` 用 BattleCardButton 的 (cardId,0) 调 SceneBattle@OnClickSkill（**只弹 AP 确认面板、不执行**）、`cast`/`casts` 改调真正的执行器 SceneBattle@RunSelectedSkill(24898)（`casts` 每 600 帧轮流每人一次、最多 8 次） |
 | 自动化后门 | `XSYS4_AUTO_SKILL_IDX` | `src/vm.c:3180` | [D562 诊断，默认 0] 配合 `XSYS4_AUTO_SKILL=…:cast|:casts` 指定 skillIndex。`0` 常是攻击技（希露 skill0 = 突击矢零一，实测 974 点伤害），`1` 常是辅助/治疗 |
 | 自动化后门 | `XSYS4_AUTO_SKILL_MODE` | `src/vm.c:3338` | [D368 诊断，默认关] =lambda 时 `XSYS4_AUTO_SKILL` 用原来的 lambda 派发（37029）而不是直接调 OnClickSkill，用来 A/B 对比两条路 |
@@ -132,13 +132,13 @@
 | 其它 | `XSYS4_ADMIRAL_DBG` | `src/vm.c:1056` | 〔摘〕要分辨「写入失败」还是「写入后被清」。 |
 | 其它 | `XSYS4_ALPHA_DBG` | `src/parts/parts.c:3544` | 打印 SetComponentAlpha 与 AddMotionAlpha 的 parts/alpha 序列（查部件为何全透明）。[D277] 现在同时打 `fno~` 提示来源；注意该值只是参考（见下条） |
 | 其它 | `XSYS4_ALPHA_STACK` | `src/parts/parts.c:3555` | [诊断] 配合 ALPHA_DBG，在每次 SetAlpha 时打 AIN 调用栈。定位 alpha 被谁写成 0 必须用它 —— `hll_current_fno()` 返回的是上次 HLL 的值、返回后不复原，实测会打出 `fno=107`(CASConstructionProcess@SetSrcX) 这种完全无关的函数 |
-| 其它 | `XSYS4_AREF_SAFE` | `src/vm.c:6681` | [vm] =0 回退「A_REF 元素槽无效时压原槽」旧行为；默认按空引用(-1)处理（修 UniqueArray<string>@Find 谓词的 double free） |
+| 其它 | `XSYS4_AREF_SAFE` | `src/vm.c:6732` | [vm] =0 回退「A_REF 元素槽无效时压原槽」旧行为；默认按空引用(-1)处理（修 UniqueArray<string>@Find 谓词的 double free） |
 | 其它 | `XSYS4_BACKSCENE_DBG` | `src/parts/save.c:756` | [诊断] 打印 SetWantSaveBackScene / SaveBackScene / LoadBackScene 的时机与规模（背景场景快照链） |
 | 其它 | `XSYS4_BACKSCENE_SHOW` | `src/hll/PartsEngine.c:3913` | [诊断] 让 `SetShowForBackScene(no,show)` 真正生效（默认空桩）。战斗里全屏背景 flat 705 挡住技能按钮点击，这个 setter 是 AIN 本来要用来按场景隐藏背景的手段；开它可验证 `[backscene] no= show=` 的实参 |
 | 其它 | `XSYS4_BACKSCENE_WANT` | `src/hll/PartsEngine.c:1789` | [诊断] `=1` 让 `IsWantSaveBackScene` 返回真实标记（默认仍恒 false）。实测对开场剧情背景无影响 |
-| 其它 | `XSYS4_BCB_DBG` | `src/vm.c:7231` | [D376 诊断，默认关] `DG_ASSIGN` 写 `BattleCardButton` 的点击委托（37011/37016/37029/37568）时打目标实例页与成员号 —— 回答「赋值有没有落到被点中的那个实例上」 |
+| 其它 | `XSYS4_BCB_DBG` | `src/vm.c:7282` | [D376 诊断，默认关] `DG_ASSIGN` 写 `BattleCardButton` 的点击委托（37011/37016/37029/37568）时打目标实例页与成员号 —— 回答「赋值有没有落到被点中的那个实例上」 |
 | 其它 | `XSYS4_BG_SWEEP_MAP` | `src/parts/parts.c:2594` | `=0` 关闭「根级 `背景／*` 换图时收起同层 `地图／*` 覆盖件的根」。默认开（D317，[BG-LAYER] 的收敛） |
-| 其它 | `XSYS4_BOOT_RESUME` | `src/vm.c:8303` | [D523 检查点跑测] <key>:<path> VM 全量快照 boot 期恢复（vm_load_image 后直接进执行循环，从快照指令继续；跳过标题/剧情） |
+| 其它 | `XSYS4_BOOT_RESUME` | `src/vm.c:8354` | [D523 检查点跑测] <key>:<path> VM 全量快照 boot 期恢复（vm_load_image 后直接进执行循环，从快照指令继续；跳过标题/剧情） |
 | 其它 | `XSYS4_CALL_ARG_STR_REF` | `src/vm.c:1274` | [vm] =0 回退「string 实参按所有权转移」旧行为；默认给 string 实参加引用（修 UniqueArray<string>@Find 的重复 unref） |
 | 其它 | `XSYS4_CAPTION` | `src/parts/activity.c:1145` | =0 关掉「非 TEXT 件的 EX 文本当标签画」（单选组选项标签，D514）。某界面出现多余文字时回退 |
 | 其它 | `XSYS4_CAP_DBG` | `src/parts/input.c:414` | [诊断] 点击捕获归因：只在「按下那一帧、且命中盒覆盖光标」时打印每个部件的 vis/show/ck/pc/hover-consumed/began，用来判「为什么没人拿到 click_down_parts」（D332） |
@@ -170,11 +170,11 @@
 | 其它 | `XSYS4_DUMP_EVERY` | `src/video.c:724` | 每隔 N 次执行 dump 一次，用于观察循环里的状态漂移 |
 | 其它 | `XSYS4_DUMP_FRAME` | `src/video.c:720` | 指定帧的完整快照（配合 DUMP_AT 的扩展模式） |
 | 其它 | `XSYS4_DUMP_GLYPH` | `src/parts/render.c:300` | [诊断] 把指定文本部件的字形纹理逐个转存成 /tmp/glyph_<no>_<i>.png（最多 6 个）。判断「字被裁」是位图层还是绘制层的唯一硬证据 |
-| 其它 | `XSYS4_DUMP_TOPS` | `src/vm.c:4948` | 〔摘〕「条件是真是假」，而这类「条件永远为假」正是最难查的一类。 |
+| 其它 | `XSYS4_DUMP_TOPS` | `src/vm.c:4999` | 〔摘〕「条件是真是假」，而这类「条件永远为假」正是最难查的一类。 |
 | 其它 | `XSYS4_EIP_GATE` | `src/parts/input.c:217` | SetEnableInputProcess 门控总闸；=0 回退到"输入组件不门控"（D496） |
-| 其它 | `XSYS4_ENV_DBG` | `src/vm.c:5531` | 〔摘〕同一边（实测 `KeyValueMap@Find` 的 lambda 恒返回 -1）。 |
+| 其它 | `XSYS4_ENV_DBG` | `src/vm.c:5582` | 〔摘〕同一边（实测 `KeyValueMap@Find` 的 lambda 恒返回 -1）。 |
 | 其它 | `XSYS4_EXIST_SAVE_GAMEDIR` | `src/hll/system.c:108` | [回退] =0 禁用 ExistSaveFile 的游戏目录兜底（配置文件读回依赖它） |
-| 其它 | `XSYS4_EXIT_DBG` | `src/vm.c:8506` | 〔摘〕走完了。 |
+| 其它 | `XSYS4_EXIT_DBG` | `src/vm.c:8557` | 〔摘〕走完了。 |
 | 其它 | `XSYS4_EX_CLOSED` | `src/parts/activity.c:765` | [回退] =1 把 EX 閉じている=1 当可见性关闭（默认关：会让 3D 页整页变空） |
 | 其它 | `XSYS4_EX_DBG` | `src/hll/MainEXFile.c:527` | 〔摘〕所有任务都会被判成地图任务、剧情整段跳过——所以必须能看见。 |
 | 其它 | `XSYS4_EX_DUMP` | `src/parts/activity.c:1091` | 按部件名 dump 整棵 EX 子树（查「尺寸」「表示領域」写在哪个键上）；值=部件名 |
@@ -200,7 +200,7 @@
 | 其它 | `XSYS4_FLAT_TICK_DBG` | `src/parts/flat.c:220` | [诊断] 逐 tick 打印 flat 推进前后（prev/next/cf/cap/inc/stop/sup/jump），值 = 只跟 end_frame >= N 的长演出（默认 70）。用来分辨「帧不涨」是 increment=0（stopped）还是被封顶 |
 | 其它 | `XSYS4_FLAT_TREE` | `src/parts/flat.c:668` | 部件号：dump 该 flat 的 timeline/状态树（帧、图层、库名）。flat 动画对不齐时先看它的声明形态 |
 | 其它 | `XSYS4_FN_COVER` | `src/vm.c:754` | 文件名：把 AIN 函数调用覆盖情况写成文件（每个 fno 是否被调到）。回答「哪些函数这辈子没跑过」 |
-| 其它 | `XSYS4_FN_LIST` | `src/vm.c:7674` | [诊断] 按名字子串列出 AIN 函数（号 / 地址 / 名字）；`#29096` 按号查名；`*` 导出全表（供 tools/offline/callsite.py 把地址翻成函数名）（反汇编里 CALLMETHOD 的被调号在栈上，只能先认出 `PUSH <号>` 再回查）。`CallDelegate`、`TextButton@Motion` 这类只存在于内存表的函数号，靠它才能上 CALL_TRACE / DUMP_AT |
+| 其它 | `XSYS4_FN_LIST` | `src/vm.c:7725` | [诊断] 按名字子串列出 AIN 函数（号 / 地址 / 名字）；`#29096` 按号查名；`*` 导出全表（供 tools/offline/callsite.py 把地址翻成函数名）（反汇编里 CALLMETHOD 的被调号在栈上，只能先认出 `PUSH <号>` 再回查）。`CallDelegate`、`TextButton@Motion` 这类只存在于内存表的函数号，靠它才能上 CALL_TRACE / DUMP_AT |
 | 其它 | `XSYS4_FN_WATCH` | `src/vm.c:850` | `=22908,22909` 按**解析后的函数号**打方法调用（`CALLMETHOD` 在运行期才解析出 fno，静态 grep `arg=<fno>` 数不出来）。判「某方法到底跑没跑」只能靠它（D323） |
 | 其它 | `XSYS4_FN_WATCH_MAX` | `src/vm.c:874` | 〔摘〕汇总。上限可用 `XSYS4_FN_WATCH_MAX` 调。 |
 | 其它 | `XSYS4_FN_WATCH_NAME` | `src/vm.c:838` | `=CADVEngine` 按**函数名子串**过滤方法调用，每个 fno 只打第一次。用来一次拿到「这个类到底有哪些方法真的在跑」（D334） |
@@ -210,26 +210,26 @@
 | 其它 | `XSYS4_FPS_DBG` | `src/parts/render.c:1598` | [诊断] 每秒打印一次实际渲染帧数。用来区分「演出推进慢」是逻辑卡死还是 llvmpipe 低帧率（D92 全量标脏） |
 | 其它 | `XSYS4_FSL_DBG` | `src/parts/message.c:69` | 〔摘〕（全屏 m0 的整屏委托 = 菜单/按钮回调的总入口）。只在前 4 次打。 |
 | 其它 | `XSYS4_FULLSCREEN` | `src/video.c:340` | [D377 默认关] `=1` 启动即真全屏（无边框/无标题栏），`=0` 强制窗口化（覆盖 .xsys4rc 的 fullscreen）。运行期仍可用 F11 切换 |
-| 其它 | `XSYS4_G14_WATCH` | `src/vm.c:5445` | [诊断] 只在 global[14] 的值变化时打印 ip/旧值/新值/栈/调用栈（抓单例被覆写） |
+| 其它 | `XSYS4_G14_WATCH` | `src/vm.c:5496` | [诊断] 只在 global[14] 的值变化时打印 ip/旧值/新值/栈/调用栈（抓单例被覆写） |
 | 其它 | `XSYS4_G15_DBG` | `src/vm.c:266` | 〔摘〕实测它恒 0 ⇒ 菜单的按钮检测永不执行。 |
 | 其它 | `XSYS4_GDELAY_DBG` | `src/vm.c:278` | 〔摘〕的标签全在这个队列里出不来。XSYS4_GDELAY_DBG=1 追写入。 |
 | 其它 | `XSYS4_GL_DBG` | `src/video.c:382` | [诊断] 启动时打印实际 GL vendor/renderer/version —— 判断有没有用上硬件加速的唯一硬证据（llvmpipe=软件，Mesa Intel=硬件） |
 | 其它 | `XSYS4_GSAVE_DBG` | `src/savedata.c:976` | 〔摘〕所以按可打印的类型名分类。 |
 | 其它 | `XSYS4_GSAVE_TIME` | `src/savedata.c:641` | gsave 装载四级节拍探针（enter/数组/记录/全局计时，D498 大存档挂起定位） |
-| 其它 | `XSYS4_HANG_DBG` | `src/vm.c:7757` | 〔摘〕也会触发，别设成 3 次。 |
+| 其它 | `XSYS4_HANG_DBG` | `src/vm.c:7808` | 〔摘〕也会触发，别设成 3 次。 |
 | 其它 | `XSYS4_HEAP_LIVE_LIMIT` | `src/heap.c:107` | 堆存活槽上限，超了报警 |
 | 其它 | `XSYS4_HLL_ARGDBG` | `src/ffi.c:985` | 打印 HLL 调用的实际参数值（排查"参数顺序/位宽错"时用） |
 | 其它 | `XSYS4_HLL_HIST` | `src/vm.c:148` | HLL 库号：按实际调用统计该库各函数的热力（谁被调了多少次），配合 xsys4 hot 读 |
 | 其它 | `XSYS4_HLL_HOT` | `src/ffi.c:113` | [诊断] 全库 HLL 调用热力表：进程退出时按次数倒序打印 `[hllhot] 库 函数 次数`。用来决定「544 个未实现里先补哪个」—— 按实际调用排，不按缺口字母顺序。GUIEngine 的 336 个缺口运行期零调用（菜单系统没进过），补它是纯浪费 |
 | 其它 | `XSYS4_HLL_REFDBG` | `src/ffi.c:932` | [诊断] 引用型 HLL 返回：打印反解 (page_slot,index) 是否成功；默认只打失败项 |
 | 其它 | `XSYS4_HLL_REFDBG_FILTER` | `src/ffi.c:935` | [诊断] 配合 REFDBG，额外打印函数名含该子串的调用（如 At） |
-| 其它 | `XSYS4_ICAST_DBG` | `src/vm.c:5624` | 〔摘〕"对象类型确实不对" 和 "我们的转型判定太严"。 |
+| 其它 | `XSYS4_ICAST_DBG` | `src/vm.c:5675` | 〔摘〕"对象类型确实不对" 和 "我们的转型判定太严"。 |
 | 其它 | `XSYS4_IFACE_ARR_FIX` | `src/page.c:563` | 〔摘〕想继续查就把 XSYS4_IFACE_ARR_FIX=1 打开。 |
 | 其它 | `XSYS4_IFACE_COPY_DBG` | `src/page.c:421` | dump 前 4 次 iface 页拷贝的逐槽值。接口值占两槽（对象+虚表偏移），拷贝丢槽时看这里 |
 | 其它 | `XSYS4_IFACE_COPY_FIX` | `src/page.c:397` | 〔摘〕XSYS4_IFACE_COPY_FIX=0 可回退到旧行为，用于 A/B。 |
 | 其它 | `XSYS4_IFACE_PUSH_DBG` | `src/hll/Array.c:1165` | 〔摘〕若这里从不出现，说明该数组不是 Array.PushBack 建的。 |
 | 其它 | `XSYS4_IFACE_REALLOC_FIX` | `src/page.c:635` | 〔摘〕XSYS4_IFACE_REALLOC_FIX=1 可打开对称布局做实验。 |
-| 其它 | `XSYS4_IP_WATCH` | `src/vm.c:5384` | 监视指令指针，抓"跑到不该跑的地方" |
+| 其它 | `XSYS4_IP_WATCH` | `src/vm.c:5435` | 监视指令指针，抓"跑到不该跑的地方" |
 | 其它 | `XSYS4_KEYCODE_PROBE` | `src/parts/input.c:148` | 打印收到的原始键码 |
 | 其它 | `XSYS4_KEY_DBG` | `src/hll/SACT2.c:852` | 〔摘〕key_state 就永远是 false，游戏会一直等下去。 |
 | 其它 | `XSYS4_LAYER_DBG` | `src/vm.c:3468` | 〔摘〕而不是「派发成功那一刻」（菜单打开那次点击的采样点会落在建层之前）。 |
@@ -237,10 +237,11 @@
 | 其它 | `XSYS4_LAYER_TRACE` | `src/parts/parts.c:3372` | 图层顺序追踪 |
 | 其它 | `XSYS4_LAYOUT_DBG` | `src/parts/layoutbox.c:357` | [诊断] parts_do_layout 逐盒打印判据（state/layout_type/子件数/尺寸/位置，前 400 条）。查「容器子件全叠 (0,0)」与排版覆盖 EX 座标问题 |
 | 其它 | `XSYS4_LINK_DBG` | `src/parts/activity.c:2285` | [取证] 装载期 `表示連動` 名字查号 MISS 时打一行（[link] no=N '名' -> '連動名' MISS）；查 checkbox 显隐联动没挂上的部件 |
+| 其它 | `XSYS4_LSB_BAND` | `src/vm.c:3846` | [parts] =0 回退「子树包含」旧判据；默认按「卡矩形上下半区」判技能按钮命中（上半 m0=0 攻击 / 下半 m0=1 治疗），一张卡两个技能位不再互抢 |
 | 其它 | `XSYS4_LVAR_DBG` | `src/vm.c:190` | fno:var 形式：监视某个函数某个局部变量每次取值。回答「这个变量到底是不是 -1」 |
 | 其它 | `XSYS4_MC_SLOT_DBG` | `src/vm.c:1717` | 〔摘〕下面两次 stack_pop() 真正取到的东西就整体错位了。 |
 | 其它 | `XSYS4_MC_WATCH` | `src/vm.c:1520` | 〔摘〕时（callee 声明 N 槽、call site 只压了 1 槽）只能靠猜。 |
-| 其它 | `XSYS4_MGRBT` | `src/vm.c:5204` | 定点探针：在 ip 0x53f0-0x5424 区间打印句柄/this/成员值（D 系列调查残留，按需复用） |
+| 其它 | `XSYS4_MGRBT` | `src/vm.c:5255` | 定点探针：在 ip 0x53f0-0x5424 区间打印句柄/this/成员值（D 系列调查残留，按需复用） |
 | 其它 | `XSYS4_MOTION_DBG` | `src/hll/PartsEngine.c:3585` | 〔摘〕探针（`XSYS4_MOTION_DBG=1`）确认它到底被调多勤、参数长什么样。 |
 | 其它 | `XSYS4_MOUSE_DBG` | `src/input.c:436` | [诊断] 打印 SDL 按钮事件（btn / state / clicks / pos / windowID）。用来二分「X 层没把 ButtonPress 交给 SDL」和「SDL 收到了但引擎丢边沿」：同一配方下无 `key:Shift_L` 激活时 `[mouse]` 一条都没有（`s27`），加激活后立即出现并点中 `900000716`（`s26`） |
 | 其它 | `XSYS4_MOVIE_DBG` | `src/hll/PartsEngine.c:3602` | PartsMovie 族（部件内嵌视频）的创建/轮询轨迹（D497） |
@@ -257,18 +258,18 @@
 | 其它 | `XSYS4_MSG_POPDBG` | `src/parts/message.c:158` | 〔摘〕pop」时必须看到它）。配 XSYS4_MSG_POPDBG_ON=1 才打印 MOUSE_ON。 |
 | 其它 | `XSYS4_MSG_POPDBG_ON` | `src/parts/message.c:159` | 〔摘〕pop」时必须看到它）。配 XSYS4_MSG_POPDBG_ON=1 才打印 MOUSE_ON。 |
 | 其它 | `XSYS4_MSG_TRACE` | `src/parts/message.c:174` | 消息类型：跟踪消息派发的中间步骤（AIN 查表/过滤/放弃的位置），比只看 [mpop] 结果更有信息量 |
-| 其它 | `XSYS4_NODE_DIGIT` | `src/vm.c:4828` | [D209 诊断后门] 把 QuestMapParamAccessor 的 KeyBase 末尾全角编号末位改成 0-9（００１→００２），仅在 23486 事件链生效；默认关，用于验证战斗链，不是正常游戏路径 |
+| 其它 | `XSYS4_NODE_DIGIT` | `src/vm.c:4879` | [D209 诊断后门] 把 QuestMapParamAccessor 的 KeyBase 末尾全角编号末位改成 0-9（００１→００２），仅在 23486 事件链生效；默认关，用于验证战斗链，不是正常游戏路径 |
 | 其它 | `XSYS4_NO_AUDIO` | `src/audio_mixer.c:727` | 关闭音频输出 |
 | 其它 | `XSYS4_NO_AUTO_MOTION` | `src/parts/motion.c:102` | =1 关闭「首次加 motion 自动开表」（D186），用于 motion 自动启动的 A/B |
 | 其它 | `XSYS4_NO_CP_ALPHA_FIX` | `src/parts/parts.c:3580` | =1 关闭「合成类部件 alpha=0 提升为 255」（卡片立绘 A/B 回退开关）。[D224 收窄] 提升现在只作用于 >=8x8 的真实合成纹理，2x2 全屏淡出遮罩不再被误抬 |
 | 其它 | `XSYS4_NO_DI_FALLBACK` | `src/parts/message.c:116` | [回退闸] 关闭 D260 的委托下标回退（消息 delegate_index<0 时不再回退到 0）。用于 A/B：开着它战斗会退回「点击打空炮、停 Round 1/10」的旧行为 |
 | 其它 | `XSYS4_NO_MSGBOX` | `src/system4.c:692` | 〔摘〕弹窗即此）。默认仍弹窗。 |
-| 其它 | `XSYS4_NO_PUMP` | `src/vm.c:7551` | 事件泵空转诊断 |
+| 其它 | `XSYS4_NO_PUMP` | `src/vm.c:7602` | 事件泵空转诊断 |
 | 其它 | `XSYS4_NULLMETHOD_FIX` | `src/vm.c:1739` | 〔摘〕XSYS4_NULLMETHOD_FIX=0 可恢复旧行为，用于 A/B。 |
 | 其它 | `XSYS4_NULLREF_DBG` | `src/vm.c:349` | 〔摘〕从栈上弹出一个引用，返回被引用对象的地址。 |
 | 其它 | `XSYS4_NULL_METHOD` | `src/vm.c:1574` | 〔摘〕XSYS4_NULL_METHOD=0 可恢复旧的直接中止行为，便于 A/B。 |
 | 其它 | `XSYS4_NULL_RET` | `src/vm.c:1614` | 〔摘〕XSYS4_NULL_RET=0 可回退，用于定位"到底跳过了哪些调用"。 |
-| 其它 | `XSYS4_OBJ_WATCH` | `src/vm.c:5404` | 监视指定堆槽的读写 |
+| 其它 | `XSYS4_OBJ_WATCH` | `src/vm.c:5455` | 监视指定堆槽的读写 |
 | 其它 | `XSYS4_ORIGIN_MODE0_TL` | `src/parts/parts.c:906` | `=1` 把 origin mode 0 与未映射模式按**左上角 `{0,0}`** 处理（上游 77f7f02 语义）。默认保持旧的 `{mode, 3h/4}`（D328 的 A/B） |
 | 其它 | `XSYS4_PARENT_REAL` | `src/hll/PartsEngine.c:656` | `=0` 把 `Parts_GetParentPartsNumber` 退回恒 0 桩（D80/D81 行为）。默认返回真实父号 |
 | 其它 | `XSYS4_PART_LIFE` | `src/parts/parts.c:242` | [诊断] 打印 900000560..900000600（回想对话框段）部件的 create/release，用于判「绑定是不是随部件重建丢掉」（D320） |
@@ -281,19 +282,19 @@
 | 其它 | `XSYS4_PRED_BOUND` | `src/hll/Array.c:694` | =0 关闭 Array Predicate 的越界保护（回退用）；默认开启，防止 Predicate 越过数组末尾 |
 | 其它 | `XSYS4_PRED_DBG` | `src/hll/Array.c:665` | 〔摘〕以及它是否随元素变化（恒定 = 约定不对，搜索永远走同一边）。 |
 | 其它 | `XSYS4_PREV_ALWAYS` | `src/parts/input.c:1272` | [input] =0 回退「prev_clicking 只在 AIN 输入窗口内更新」旧行为；默认跟随真实按下/抬起（修 WaitForClick 自旋期间释放沿丢失） |
-| 其它 | `XSYS4_PUMP_MASK` | `src/vm.c:7563` | 帧泵的指令间隔掩码（默认 0x3F=每 64 条指令检查一次时钟）。调小更细但更慢，A/B 帧率用 |
-| 其它 | `XSYS4_RA_DBG` | `src/vm.c:5700` | 定点探针：在 ip 0x408f00-0x408f40 打印 R_ASSIGN 的源/目标页现场（D 系列调查残留） |
+| 其它 | `XSYS4_PUMP_MASK` | `src/vm.c:7614` | 帧泵的指令间隔掩码（默认 0x3F=每 64 条指令检查一次时钟）。调小更细但更慢，A/B 帧率用 |
+| 其它 | `XSYS4_RA_DBG` | `src/vm.c:5751` | 定点探针：在 ip 0x408f00-0x408f40 打印 R_ASSIGN 的源/目标页现场（D 系列调查残留） |
 | 其它 | `XSYS4_RECYCLE_SLOTS` | `src/heap.c:199` | 复用已释放的堆槽（默认关） |
 | 其它 | `XSYS4_REFDBG` | `src/vm.c:410` | 〔摘〕它之后的代码全部当作不可达删掉。 |
-| 其它 | `XSYS4_REFREF_DBG` | `src/vm.c:5291` | 〔摘〕所以代码里不写死任何地址。 |
-| 其它 | `XSYS4_REF_AT` | `src/vm.c:5183` | 〔摘〕恰恰是最常见的失败形态。 |
+| 其它 | `XSYS4_REFREF_DBG` | `src/vm.c:5342` | 〔摘〕所以代码里不写死任何地址。 |
+| 其它 | `XSYS4_REF_AT` | `src/vm.c:5234` | 〔摘〕恰恰是最常见的失败形态。 |
 | 其它 | `XSYS4_RELEASE_RECURSIVE` | `src/parts/parts.c:3258` | [D219 已转正] PE_ReleaseParts 递归释放整棵部件子树（原 parts_release 只把子部件摘链不释放，对话框关掉后文字层残留，H025/[LAYER-LEAK]）；默认生效，=0 回退做 A/B |
 | 其它 | `XSYS4_RENDER_BACKEND` | `src/video.c:247` | [后端] =vulkan 走 SDL_GPU 的 Vulkan 驱动（当前探测失败会自动回退 GL）；默认 GL |
 | 其它 | `XSYS4_RENDER_SKIP_DBG` | `src/parts/render.c:1398` | 按部件号过滤的渲染准入探针：打印可见性/消息窗口/联动/show/z/类型/尺寸/alpha/文字行数/颜色/字号。判断「这个件没进渲染 vs 进了被挡」 |
 | 其它 | `XSYS4_RESUME_SHOW_ALL` | `src/parts/parts.c:4385` | [D533 检查点跑测] =0 恢复快照时忠实还原图层 show 位（默认全开：快照点战斗层 show=0，AIN 恢复后不会重开，导致全部 vis=0） |
 | 其它 | `XSYS4_RESUME_TYPE_ANY` | `src/resume.c:651` | [D523 跨版存档/快照] =1 帧变量类型冲突限流告警放行（同 AIN 自制快照也有写端对齐偏差；默认严格） |
 | 其它 | `XSYS4_ROOT_LAYOUT` | `src/parts/layoutbox.c:398` | [回退] =1 允许活动根（无父布局盒）按 EX 配置自动排布（默认关：会把整页推到 y=720） |
-| 其它 | `XSYS4_RSS_LIMIT` | `src/vm.c:4909` | 进程 RSS 上限，超了报警 |
+| 其它 | `XSYS4_RSS_LIMIT` | `src/vm.c:4960` | 进程 RSS 上限，超了报警 |
 | 其它 | `XSYS4_RUNTIME_LAYOUT` | `src/parts/activity.c:2263` | [回退] =1 启用 D517c 运行期容器自动排布（**默认已关**：3D 页纵排是重叠假象） |
 | 其它 | `XSYS4_SAVE_DBG` | `src/savedata.c:318` | 〔摘〕XSYS4_SAVE_DBG=1 时打 AIN 调用栈（每次写档一条，量很小）。 |
 | 其它 | `XSYS4_SAVE_GROUP_ANY` | `src/savedata.c:943` | 〔摘〕XSYS4_SAVE_GROUP_ANY 保留为无害兼容开关。 |
@@ -305,20 +306,20 @@
 | 其它 | `XSYS4_SLOT_ID` | `src/heap.c:250` | 打印稳定槽 ID，便于跨日志对照同一对象 |
 | 其它 | `XSYS4_SNAPSHOT_ON_CALL` | `src/vm.c:964` | [D523 检查点跑测] <fno>:<key>:<path> 第一次进入该函数时拍 VM 全量快照（明文 rsave，路径相对 save-folder） |
 | 其它 | `XSYS4_SPLIT_DBG` | `src/hll/String.c:655` | [D292 诊断] 打印 `String.Split` 前 60 次调用的入参（原串 / 分隔符 / contain 标志）与切出的每一段；判据是「切开再拼回是否恒等」——立绘名少一个 `／` 就是这里 contain=1 没生效 |
-| 其它 | `XSYS4_SP_BALANCE` | `src/vm.c:4454` | 每次函数返回校验栈平衡（失败即报） |
-| 其它 | `XSYS4_SP_TRACE` | `src/vm.c:5149` | 环形缓冲记录栈指针变化，抓"玄学栈漂移" |
-| 其它 | `XSYS4_SP_WATCH` | `src/vm.c:8050` | 监视指定帧的栈指针 |
-| 其它 | `XSYS4_SP_WATCH_MAX` | `src/vm.c:8139` | [vm 诊断] XSYS4_SP_WATCH 每函数的逐指令打印上限（默认 400）；看长函数第二轮循环的分支走向时要放大 |
-| 其它 | `XSYS4_SRDBG` | `src/vm.c:6571` | 〔摘〕绝不会是一张活着的 ARRAY_PAGE。 |
-| 其它 | `XSYS4_STACK_SAMPLE` | `src/vm.c:8115` | 周期性采样调用栈（抓谁在长时间占栈） |
+| 其它 | `XSYS4_SP_BALANCE` | `src/vm.c:4505` | 每次函数返回校验栈平衡（失败即报） |
+| 其它 | `XSYS4_SP_TRACE` | `src/vm.c:5200` | 环形缓冲记录栈指针变化，抓"玄学栈漂移" |
+| 其它 | `XSYS4_SP_WATCH` | `src/vm.c:8101` | 监视指定帧的栈指针 |
+| 其它 | `XSYS4_SP_WATCH_MAX` | `src/vm.c:8190` | [vm 诊断] XSYS4_SP_WATCH 每函数的逐指令打印上限（默认 400）；看长函数第二轮循环的分支走向时要放大 |
+| 其它 | `XSYS4_SRDBG` | `src/vm.c:6622` | 〔摘〕绝不会是一张活着的 ARRAY_PAGE。 |
+| 其它 | `XSYS4_STACK_SAMPLE` | `src/vm.c:8166` | 周期性采样调用栈（抓谁在长时间占栈） |
 | 其它 | `XSYS4_STRICT_REF` | `src/vm.c:434` | 严格引用计数检查（会把"漏 ref/unref"变成显式报错） |
-| 其它 | `XSYS4_STRUCT_LIST` | `src/vm.c:7716` | [诊断] 按名字子串列出结构体及成员名。查「m7 是委托表还是哈希表」时，成员名比任何猜测都直接 |
+| 其它 | `XSYS4_STRUCT_LIST` | `src/vm.c:7767` | [诊断] 按名字子串列出结构体及成员名。查「m7 是委托表还是哈希表」时，成员名比任何猜测都直接 |
 | 其它 | `XSYS4_STR_INT_DBG` | `src/hll/String.c:59` | 〔摘〕"取对了但字符串已经死了"。 |
 | 其它 | `XSYS4_STUB_BT` | `src/ffi.c:224` | 软桩命中时附带回溯 |
 | 其它 | `XSYS4_STUB_LOG` | `src/ffi.c:166` | 软桩命中清单写到该文件 |
 | 其它 | `XSYS4_SUBST_BT` | `src/ffi.c:713` | 静态库替换（subst）时打印回溯 |
 | 其它 | `XSYS4_SWAP_LOG` | `src/video.c:710` | 〔摘〕这样启动器可以在第一帧呈现之后立刻冻结进程。 |
-| 其它 | `XSYS4_SWITCH_DBG` | `src/vm.c:5912` | [诊断] 按开关号打印 SWITCH 的实参与落点（`[switch] no=.. val=.. -> 0x..`）。查「某个 key 为什么没派发到预期方法」用它：`SWITCH 496` 按 `m_key` 分派到 `Parts@SetX/SetAlpha/…`，只看 case 表不知道实际弹进来的值是多少 |
+| 其它 | `XSYS4_SWITCH_DBG` | `src/vm.c:5963` | [诊断] 按开关号打印 SWITCH 的实参与落点（`[switch] no=.. val=.. -> 0x..`）。查「某个 key 为什么没派发到预期方法」用它：`SWITCH 496` 按 `m_key` 分派到 `Parts@SetX/SetAlpha/…`，只看 case 表不知道实际弹进来的值是多少 |
 | 其它 | `XSYS4_TALT_EXTRA_FORMATS` | `src/parts/flat.c:400` | [D275 已转正] D200 的「LIBL=0 时追加 TALT 图集」只认 QNT 魔数，而 `战斗画面/シス／战斗／技能按钮／一般` 的 TALT 是 **AJP**，于是零纹理库、底板一个像素不画。默认改成交给 `cg_check_format()` 判定；=qnt 回退成旧行为做 A/B |
 | 其它 | `XSYS4_TEXT_CHAR_DBG` | `src/parts/render.c:243` | [诊断] 逐个文本部件打印行数/行高/逐字符 advance 与字形尺寸，用来区分「advance 太小」与「两段文本叠在一起」 |
 | 其它 | `XSYS4_TEXT_DIM_DBG` | `src/parts/text.c:119` | dump 文字度量结果为 0 的部件（字号/面/行数/首字符数）。判断「设置项没文字」是度量失败还是绘制/遮挡 |
@@ -327,9 +328,9 @@
 | 其它 | `XSYS4_TEXT_SET_DBG` | `src/parts/text.c:220` | 〔摘〕看每笔 SetText 写给了哪个件、内容、以及该件当前的可见性/位置。 |
 | 其它 | `XSYS4_THIS_TRACE` | `src/vm.c:667` | [vm 诊断] <fno,...> 打印被调方实际拿到的 this（原始 obj → 最终 struct_page）；配合 CALL_TRACE 判「this 丢失(-1)」还是「this 有效但指错对象」 |
 | 其它 | `XSYS4_TITLE_UI_FIX` | `src/parts/render.c:172` | 〔摘〕当前帧存在可见 UC 部件就跳过它。XSYS4_TITLE_UI_FIX=0 回退。 |
-| 其它 | `XSYS4_TRACE` | `src/vm.c:4888` | 〔摘〕XSYS4_TRACE=起始:结束（十六进制）：运行时指令跟踪，带栈顶值 |
+| 其它 | `XSYS4_TRACE` | `src/vm.c:4939` | 〔摘〕XSYS4_TRACE=起始:结束（十六进制）：运行时指令跟踪，带栈顶值 |
 | 其它 | `XSYS4_TRACK_PARTS` | `src/parts/parts.c:4571` | `=900000400,900000408` 只在 (层 / local.show / global.show / z / 父) 变化时打印，给出部件的完整归属变迁史（D316） |
-| 其它 | `XSYS4_UC_DBG` | `src/vm.c:4094` | [D517t 取证] UC OnCheckEvent 派发留痕（[uc]）：=1 打扫描/命中/fired；=2 追加全 FunctionSet 页 dump；=4 追加委托页反查。配 vm_request_uc_fire（PE_CheckBoxClick 登记、帧泵派发） |
+| 其它 | `XSYS4_UC_DBG` | `src/vm.c:4145` | [D517t 取证] UC OnCheckEvent 派发留痕（[uc]）：=1 打扫描/命中/fired；=2 追加全 FunctionSet 页 dump；=4 追加委托页反查。配 vm_request_uc_fire（PE_CheckBoxClick 登记、帧泵派发） |
 | 其它 | `XSYS4_UC_RENDER_DBG` | `src/text.c:274` | 用户组件（TextButton 等）渲染诊断 |
 | 其它 | `XSYS4_USERCOMP_DBG` | `src/parts/activity.c:1080` | dump 前 3 个 USER_COMPONENT 部件的解析字段（组件类型/参数），排查自定义组件装载 |
 | 其它 | `XSYS4_VIS_IDX` | `src/parts/parts.c:1970` | 〔摘〕`AddLayer` 之后 `id[i] != i` 是常态，不修就永远错位。 |
@@ -337,4 +338,4 @@
 | 其它 | `XSYS4_WATCH_IFACE` | `src/vm.c:369` | 〔摘〕page_set_var，所以只盯 page_set_var 会漏掉真正的写入者。 |
 | 其它 | `XSYS4_WIDGET_SELFTEST` | `src/vm.c:2982` | [D396 诊断，默认关] `=1` 启动 3 秒后跑一次控件状态自检（set→get 往返断言），打 `[wtest] RESULT: PASS/FAIL` —— 填桩的验收用，证明的是语义往返而不是「不再报未实现」 |
 | 其它 | `XSYS4_WIN_DBG` | `src/input.c:784` | 〔摘〕还是「被隐藏/移动」，只能靠 SDL 事件本身回答。 |
-| 其它 | `XSYS4_XSET_DBG` | `src/vm.c:5595` | dump X 赋值拷贝前 20 次的现场（源/目标页），排查赋值语义 |
+| 其它 | `XSYS4_XSET_DBG` | `src/vm.c:5646` | dump X 赋值拷贝前 20 次的现场（源/目标页），排查赋值语义 |

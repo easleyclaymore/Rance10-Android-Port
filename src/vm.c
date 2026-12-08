@@ -3823,17 +3823,68 @@ void vm_pump_parts_click(void)
 					continue;
 				if (p->nr_vars < 9)
 					continue;
-				if (vm_delegate_count(p->values[3].i) <= 0)
-					continue;
+				/* [D563] 技能按钮命中判据：按「卡矩形上下半区」。
+				 *
+				 * `u2` 部件表实测：希露的卡（容器 `900000798` @636,730）下挂了
+				 * 两个 `LargeSkillButton` —— `133416`(m0=0 突击矢零一) 与
+				 * `140220`(m0=1 治疗术)。两者锚点只差 4px（884 / 888），
+				 * 而且 `140220` 的 m8 子树里有个 228x162 的实心面板
+				 * (`900000824` @740,888)。原判据 `PE_PartsIsUnder` 一旦
+				 * 点在这张卡的任何位置就成立 ⇒ **140220 永远抢先**，
+				 * 玩家怎么点都只能放治疗术，攻击技只能靠 `XSYS4_AUTO_SKILL`。
+				 *
+				 * 真实语义是「一张卡上下两个技能位」：卡矩形 = 锚点
+				 * -(104,156)、尺寸 208x312（左右两张卡实测一致），
+				 * 以矩形中线分上下：m0=0 上半、m0=1 下半。
+				 * 这样同卡两技按位置区分，不再互相抢点击。
+				 * `XSYS4_LSB_BAND=1` 开启（默认仍然走老判据）。 */
 				int ba = vm_parts_obj_number(p->values[7].i);
 				int bb = vm_parts_obj_number(p->values[8].i);
-				bool hit = (ba == no || bb == no ||
-					    PE_PartsIsUnder(ba, no) ||
-					    PE_PartsIsUnder(bb, no) ||
-					    PE_PartsCovers(ba, x, y) ||
-					    PE_PartsCovers(bb, x, y) ||
-					    PE_SubtreeCovers(ba, x, y) ||
-					    PE_SubtreeCovers(bb, x, y));
+				int m3c = vm_delegate_count(p->values[3].i);
+				/* 默认开启（真实语义就是一张卡上下两个技能位）；
+				 * `XSYS4_LSB_BAND=0` 可退回老的「子树包含」判据做对照。 */
+				const char *band_env = getenv("XSYS4_LSB_BAND");
+				bool band_on = !(band_env && band_env[0] == '0');
+				bool hit = false;
+				if (band_on) {
+					int ax = 0, ay = 0;
+					if (ba > 0) {
+						ax = PE_GetPartsUpperLeftPosX(ba, 1);
+						ay = PE_GetPartsUpperLeftPosY(ba, 1);
+					}
+					if (ax <= 0 && ay <= 0 && bb > 0) {
+						ax = PE_GetPartsUpperLeftPosX(bb, 1);
+						ay = PE_GetPartsUpperLeftPosY(bb, 1);
+					}
+					if (ax > 0 || ay > 0) {
+						int rx = ax - 104, ry = ay - 156;
+						int rw = 208, rh = 312;
+						int mid = ry + rh / 2;
+						int m0 = p->values[0].i;
+						bool inx = (x >= rx && x < rx + rw);
+						bool iny = (m0 == 0)
+							 ? (y >= ry && y < mid)
+							 : (y >= mid && y < ry + rh);
+						hit = inx && iny;
+						if (getenv("XSYS4_PARTS_EVENT_DBG"))
+							NOTICE("[pev]   LSB slot=%zu m0=%d m3c=%d "
+							       "rect=(%d,%d,%d,%d) mid=%d "
+							       "click=(%d,%d) inx=%d iny=%d -> %d",
+							       i, m0, m3c, rx, ry, rw, rh, mid,
+							       x, y, (int)inx, (int)iny, (int)hit);
+					}
+				}
+				if (!hit && !band_on) {
+					if (m3c <= 0)
+						continue;
+					hit = (ba == no || bb == no ||
+					       PE_PartsIsUnder(ba, no) ||
+					       PE_PartsIsUnder(bb, no) ||
+					       PE_PartsCovers(ba, x, y) ||
+					       PE_PartsCovers(bb, x, y) ||
+					       PE_SubtreeCovers(ba, x, y) ||
+					       PE_SubtreeCovers(bb, x, y));
+				}
 				if (!hit)
 					continue;
 				/* [D562] 仍然只派发一个，但**不再取"最先命中"**。

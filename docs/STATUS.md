@@ -10,10 +10,10 @@
 
 | | |
 |---|---|
-| **阶段** | **已在本机 Linux 原生打出玩家的攻击伤害**：从检查点恢复进战斗后，`SceneBattle@RunSelectedSkill(cardId, skillIndex)`(24898) 真正执行技能——希露 skill 0「突击矢零一」命中 `怪物杂兵(8只)`，画面结算 **974 点伤害**（`w1_b.png`，同屏 `使用「突击矢零一」` + `受到了 974 点伤害`），`Game/Battle/Damage/HealView` 装载、`err=0`。回合循环（`StartRound`=3）与敌方行动（`ProcessEnemyAction`=3 全返回）由 D559 成立。正常流程侧：真实点击能开技能列表/AP 确认面板并执行**当前选中**的技能，攻击技暂由后门驱动（见卡点） |
-| **最大卡点** | `[BATTLE-FULL-RUN]` 从「打不完」推进到「**打得动、还打不赢**」：技能执行链与伤害结算已通（974 点），但**真实点击只能落到唯一有委托的那个 `LargeSkillButton`**（`slot=140220`，`m0=1`，子树 `228x162` @740,888 → 只放治疗术）；另外三个技能按钮（`133416/133525/133785`，m8 指向 `900000802/900000738/900000758`）**是 0x0 锚点、没有子件**，引擎按几何无从命中 ⇒ 攻击技（skill 0）只能由 `XSYS4_AUTO_SKILL=…:casts` 直调。8 只杂兵未清空、无胜利结算 |
+| **阶段** | **真实点击就能打出攻击（不再靠后门）**：`D563` 把技能按钮的命中判据改成「一张卡分上下两个技能位」——点角色卡**上半区**派发 `m0=0`（希露「火之矢」/「突击矢零一」），点**下半区**派发 `m0=1`（治疗术）。证据：`y2`（Xvfb）`希露 使用「火之矢」→ 怪物杂兵(8只) 受到了 814 点伤害`；`r4`（**真桌面 Xwayland :0 + 真全屏 1920×1080**）`希露 使用「火之矢」→ 怪物杂兵(8只) 受到了 354 点伤害（COMBO 效果）`。两次都是**纯鼠标点击**，`XSYS4_AUTO_SKILL` 未设。回合循环（`StartRound`=3）与敌方行动返回由 D559 成立。**仍未通关**：8 只杂兵未清空、无击杀、无胜利结算 |
+| **最大卡点** | `[BATTLE-FULL-RUN]` 从「打得动」推进到「**输入全通、输出不够**」：攻击技的真实点击输入已经打通（上下半区判据默认开启），剩下的只是节奏与伤害量 —— 8 只杂兵未清空、无击杀、无胜利结算；技能面板底部 CG 缺失仍是黑块，`MIS 一发动失败一` 特写常驻、战斗文本颜色标签未解析 |
 | **次级卡点** | `[WAITFORCLICK]`（D551 已证「多栈实例错位」是探针假象，`obj==this`），降为观察项；D553 的派发深度上限已从硬编码 4 改成可调（默认 64） |
-| **本轮做过的** | **D560–D562（首次打出玩家伤害）**：① **`Parts_GetPartsDrag` 实装** —— 它原是 `HLL_TODO_EXPORT`，真实拖拽一按下就 `Unimplemented library function: PartsEngine.Parts_GetPartsDrag`（`u8` 实证）；现改为 `SetDrag` 的 getter（同一 `draggable` 字段，存档格式不动）。② **`XSYS4_AUTO_SKILL` 新增 `:cast` / `:casts`**：`OnClickSkill`(24897) 只是转调 `ShowUseApCount`(24957) 弹 AP 确认面板，**真正的执行器是** `SceneBattle@RunSelectedSkill(cardId, skillIndex)`(24898)；新后缀直调它，`XSYS4_AUTO_SKILL_IDX` 指定 skillIndex（默认 0）。③ **首次玩家伤害**：`w1`/`w2` 两跑，希露「突击矢零一」→ `怪物杂兵(8只) 受到了 974 点伤害`，并继续轮到 `Lv42 兰斯` 出手。④ `LargeSkillButton` 派发改「**子树包围盒最紧**优先」（原来「先命中」⇒ 228×162 面板吞掉两张卡的下沿、点哪张都放同一个技能）。⑤ `XSYS4_DRAG_DBG`：打印 drag down / begin / enter / dropped 与 `GetPartsDrag` 查询结果。**结论**：`[BATTLE-FULL-RUN]` 的「无攻击输入、无伤害结算」这一半已经清掉。 |
+| **本轮做过的** | **D563（真实点击攻击 + 真桌面真全屏）**：① `LargeSkillButton` 命中判据改成「卡矩形上下半区」——卡矩形由锚点反推（锚点 -(104,156)、尺寸 208x312，左右两张卡实测一致），以中线分上下：`m0=0` 上半、`m0=1` 下半。原来靠 `PE_PartsIsUnder`，只要点在卡内就成立 ⇒ `slot=140220`（治疗术）永远抢先，攻击技点不到。② `PE_GetPartsUpperLeftPosX/Y` 的 `state` 参数**内部会先 `--state`**，传 0 直接返回 0（`parts_state_valid` 只认 0..2）——传 1 才等于 `PARTS_STATE_DEFAULT`；这一步错了会让整段兜底静默失效（`y2` 第一跑就踩到）。③ 判据**默认开启**（`XSYS4_LSB_BAND=0` 可退回旧行为做对照）。④ **真桌面真全屏**：GNOME/mutter 把窗口限制在 `_NET_WORKAREA`（这台是 `66,32,1854,1048`），引擎自己的「无边框铺满」只拿到 `drawable=1920x1043`（纵向压 0.966、下移 37px）；改用 EWMH `_NET_WM_STATE_FULLSCREEN`（`tools/xfs`）后窗口 `1920x1080 @0,0`，`r4` 实测点击一一对应。⑤ 真桌面还顺带拿到**硬件 GL**（`LIBGL_ALWAYS_SOFTWARE=0` + `SDL_VIDEO_X11_FORCE_EGL=1`），不再 llvmpipe |
 | **判据** | 画面一律用引擎自截图（`XSYS4_SHOT_DIR` + Alt+S，且 alt+s 前空 ≥1.5s，否则会丢帧）；层/归属看 `[ctrl] SetActive id=N -> idx=M` 与 `[ctrl] layer … parts:` 清单；HLL 进展看 `python3 tools/offline/hll_hotness.py --todo ../logs/live_<tag>.log` 的输出是否为 0 |
 
 > **卡点必须挂债标签**：§0「最大卡点」里的 `` `[TAG]` `` 必须**逐字存在**于
@@ -37,6 +37,21 @@ python3 tools/check_core_deps.py      # 必须 RESULT: PASS
 ```
 
 构建脚本已内置 `PYTHON*` 环境隔离（不摘时 meson 会死在 `ModuleNotFoundError: encodings`）。
+
+### 在真桌面上跑（要真全屏时用这条）
+
+```sh
+cd Rance10_Port/xsystem4-sdl3
+tools/xfs/build.sh                      # 一次性：编译 tools/bin/xfs（EWMH 全屏小工具）
+export DISPLAY=:0 XAUTHORITY=/run/user/1000/.mutter-Xwaylandauth.XUS7Z3
+export SDL_VIDEODRIVER=x11 EGL_PLATFORM=x11 LIBGL_ALWAYS_SOFTWARE=0 SDL_VIDEO_X11_FORCE_EGL=1
+export XSYS4_FULLSCREEN=1 XSYS4_DATA_DIR=$PWD
+cd ../game && ../xsystem4-sdl3/build/src/xsystem4 --nodebug --encoding gbk --save-folder /tmp/sd . &
+WID=$(xwininfo -root -tree | awk 'tolower($0) ~ /xsystem4/{print $1; exit}')
+../xsystem4-sdl3/tools/bin/xfs "$WID" on   # 真全屏：盖住 GNOME 顶栏，坐标 1:1
+```
+
+引擎自报 `drawable=1920x1043` 是**没进真全屏**（桌面工作区在压它）；发完 EWMH 后窗口应为 `1920x1080 @0,0`。
 
 **跑测只有一条入口**（不许在真实桌面跑）：
 
@@ -226,7 +241,7 @@ Rance10_Port/xsystem4/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex       
 ## 4. 诊断开关（全部默认关，门禁会检查）
 
 <!-- STATS:BEGIN 由 tools/gen-doc-numbers.py 生成，不要手改 -->
-**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **323**（未标注 0）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 137 / 32** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
+**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **324**（未标注 0）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 138 / 32** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
 <!-- STATS:END -->
 
 最常用的：
