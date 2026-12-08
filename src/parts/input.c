@@ -892,6 +892,11 @@ static void parts_update_mouse(struct parts *parts, Point cur_pos, bool cur_clic
 		click_down_parts = parts->no;
 		*click_consumed = true;
 
+		if (getenv("XSYS4_DRAG_DBG"))
+			NOTICE("[drag] down no=%d draggable=%d ck=%d pc=%d pos=(%d,%d)",
+			       parts->no, parts->draggable ? 1 : 0,
+			       parts->clickable, parts->pass_cursor,
+			       cur_pos.x, cur_pos.y);
 		drag_parts = parts;
 		drag_initial_pos = parts->local.pos;
 		drag_start_cursor = cur_pos;
@@ -1154,6 +1159,9 @@ void PE_UpdateInputState(int passed_time)
 			};
 			parts_set_pos(drag_parts, new_pos);
 			if (!is_dragging) {
+				if (getenv("XSYS4_DRAG_DBG"))
+					NOTICE("[drag] begin no=%d at (%d,%d)",
+					       drag_parts->no, cur_pos.x, cur_pos.y);
 				parts_msg_push(drag_parts, PARTS_MSG_DRAG_BEGIN, "");
 			}
 			parts_msg_push(drag_parts, PARTS_MSG_DRAGGING, "iiii",
@@ -1174,6 +1182,10 @@ void PE_UpdateInputState(int passed_time)
 				}
 			}
 			if (new_drop != drop_target) {
+				if (getenv("XSYS4_DRAG_DBG"))
+					NOTICE("[drag] enter=%d drag=%d at (%d,%d)",
+					       new_drop ? new_drop->no : -1,
+					       drag_parts->no, cur_pos.x, cur_pos.y);
 				if (drop_target) {
 					parts_msg_push(drop_target, PARTS_MSG_DROP_LEAVE,
 							"i", drag_parts->no);
@@ -1196,6 +1208,10 @@ void PE_UpdateInputState(int passed_time)
 			parts_msg_push(drag_parts, PARTS_MSG_DRAG_END, "");
 		}
 		if (drop_target && drag_parts) {
+			if (getenv("XSYS4_DRAG_DBG"))
+				NOTICE("[drag] dropped target=%d drag=%d at (%d,%d) drag_end=%d",
+				       drop_target->no, drag_parts->no,
+				       cur_pos.x, cur_pos.y, is_dragging ? 1 : 0);
 			parts_msg_push(drop_target, PARTS_MSG_DROPPED,
 					"iii", drag_parts->no, cur_pos.x, cur_pos.y);
 			parts_msg_push(drop_target, PARTS_MSG_DROP_LEAVE, "i", drag_parts->no);
@@ -1410,6 +1426,20 @@ void PE_EndInput(void)
 void PE_SetDrag(int parts_no, bool enable)
 {
 	parts_get(parts_no)->draggable = !!enable;
+}
+
+/* [D560] `Parts.GetPartsDrag`：SetDrag 的反向查询。
+ *
+ * 与 `PE_SetDrag` 用同一字段（`draggable`，存档已覆盖，不改结构体）。
+ * 返回 false 的两种情形都合法：部件号不存在、或 AIN 从未 SetDrag。 */
+bool PE_GetPartsDrag(int parts_no)
+{
+	struct parts *p = parts_try_get(parts_no);
+	bool r = p ? p->draggable : false;
+	if (getenv("XSYS4_DRAG_DBG"))
+		NOTICE("[drag] GetPartsDrag(%d) = %d (%s)", parts_no, r ? 1 : 0,
+		       p ? "found" : "missing");
+	return r;
 }
 
 int PE_GetClickPartsNumber(void)

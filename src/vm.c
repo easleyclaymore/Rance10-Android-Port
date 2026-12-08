@@ -3157,12 +3157,28 @@ void vm_pump_auto_skill(void)
 	 * 验证「选技能之后战斗能不能推到回合收尾」，把链路问题和命中问题分开。
 	 */
 	static int want_card = -1;
+	/* [D561] 新增 `:cast` / `:casts`：不调 `OnClickSkill`(24897)（那只是
+	 * 弹 AP 确认面板 `ShowUseApCount`(24957)），直接调**真正的执行器**
+	 * `SceneBattle@RunSelectedSkill(cardId, skillIndex)`(24898)。
+	 * 24897 经面板才走到 24898，而面板在原生引擎里画不出来、也点不动。 */
+	static int cast_mode, skill_idx;
 	if (want_card < 0) {
 		const char *c = strchr(e, ':');
-		want_card = c && (!strcmp(c + 1, "card") || !strcmp(c + 1, "cards"));
-		static int multi;
-		multi = c && !strcmp(c + 1, "cards");
+		bool multi = false, cast = false;
+		want_card = 0;
+		if (c) {
+			const char *s = c + 1;
+			if (!strcmp(s, "card") || !strcmp(s, "cards") ||
+			    !strcmp(s, "cast") || !strcmp(s, "casts")) {
+				want_card = 1;
+				multi = !strcmp(s, "cards") || !strcmp(s, "casts");
+				cast = !strcmp(s, "cast") || !strcmp(s, "casts");
+			}
+		}
 		want_card = want_card ? (multi ? 2 : 1) : 0;
+		cast_mode = cast ? 1 : 0;
+		const char *si = getenv("XSYS4_AUTO_SKILL_IDX");
+		skill_idx = si && *si ? atoi(si) : 0;
 	}
 	if (want_card == 2) {
 		/* [D374] `:cards` —— 轮流让每个有效卡片放一次技能（每 600 帧一次，
@@ -3210,13 +3226,15 @@ void vm_pump_auto_skill(void)
 		used[idx] = 1;
 		acts++;
 		next_at = auto_skill_frames + 600;
-		NOTICE("[ask] cards 第 %d 次：BCB=%d OnClickSkill(\"%s\", 0)",
-		       acts, pickb,
+		NOTICE("[ask] %s 第 %d 次：BCB=%d %s(\"%s\", %d)",
+		       cast_mode ? "casts" : "cards", acts, pickb,
+		       cast_mode ? "RunSelectedSkill" : "OnClickSkill",
 		       heap[picklc].s && heap[picklc].s->text
-			       ? display_sjis0(heap[picklc].s->text) : "?");
+			       ? display_sjis0(heap[picklc].s->text) : "?",
+		       skill_idx);
 		stack_push(picklc);
-		stack_push(0);
-		vm_call(24897, auto_battle_page);
+		stack_push(skill_idx);
+		vm_call(cast_mode ? 24898 : 24897, auto_battle_page);
 		return;
 	}
 	if (want_card == 1) {
@@ -3240,14 +3258,16 @@ void vm_pump_auto_skill(void)
 				continue;
 			if (auto_battle_page <= 0)
 				return;
-			NOTICE("[ask] card 模式：BCB=%d leader=%d OnClickSkill(\"%s\", 0)",
-			       (int)i, lc,
+			NOTICE("[ask] %s 模式：BCB=%d leader=%d %s(\"%s\", %d)",
+			       cast_mode ? "cast" : "card", (int)i, lc,
+			       cast_mode ? "RunSelectedSkill" : "OnClickSkill",
 			       heap[cid].s && heap[cid].s->text
-				       ? display_sjis0(heap[cid].s->text) : "?");
+				       ? display_sjis0(heap[cid].s->text) : "?",
+			       skill_idx);
 			auto_skill_done = 1;
 			stack_push(cid);
-			stack_push(0);
-			vm_call(24897, auto_battle_page);
+			stack_push(skill_idx);
+			vm_call(cast_mode ? 24898 : 24897, auto_battle_page);
 			return;
 		}
 		if (auto_skill_frames > 20000) {
@@ -3794,6 +3814,9 @@ void vm_pump_parts_click(void)
 		 * 「点在哪个卡里」：取 m7/m8 两个 `Parts` 的命中盒比对。
 		 * 委托在 m3，派发走 lambda 37029。 */
 		if (lsb_st >= 0 && lsb_lambda >= 0) {
+			/* [D562] 挑「子树包围盒最紧」的那个，见下方注释。 */
+			int best_lsb = 0;
+			long best_area = -1;
 			for (size_t i = 1; i < heap_size && nc < 24; i++) {
 				struct page *p = heap[i].page;
 				if (!p || p->type != STRUCT_PAGE || p->index != lsb_st)
@@ -3813,12 +3836,39 @@ void vm_pump_parts_click(void)
 					    PE_SubtreeCovers(bb, x, y));
 				if (!hit)
 					continue;
-				cand[nc++] = (int)i;
+				/* [D562] 仍然只派发一个，但**不再取"最先命中"**。
+				 *
+				 * 实测（`u5`/`bt30`）：技能列表面板那件 228x162
+				 * （`900000824` @740,888）挂在其中一张卡的 m8 下，
+				 * 把两张卡的下沿全盖住 ⇒ 先遍历到的那个永远胜出，
+				 * 于是**不管点哪张卡都放同一个技能**（希露的治疗术），
+				 * 同一张卡上的攻击技（skill 0「突击矢零一」）永远点不到。
+				 * 取子树包围盒面积最小的 = 取真正被点中的那张卡；
+				 * 面积相等再比 z。 */
+				int aw, ah, an, bw, bh, bn;
+				long area = -1;
+				if (PE_SubtreeBounds(ba, NULL, NULL, &aw, &ah, &an))
+					area = (long)aw * (long)ah;
+				if (PE_SubtreeBounds(bb, NULL, NULL, &bw, &bh, &bn)) {
+					long a2 = (long)bw * (long)bh;
+					if (area < 0 || a2 < area)
+						area = a2;
+				}
+				if (getenv("XSYS4_PARTS_EVENT_DBG"))
+					NOTICE("[pev]   LSB slot=%d m0=%d area=%ld",
+					       (int)i, p->values[0].i, area);
+				if (!best_lsb || (area >= 0 &&
+				    (best_area < 0 || area < best_area))) {
+					best_lsb = (int)i;
+					best_area = area;
+				}
+			}
+			if (best_lsb > 0) {
+				cand[nc++] = best_lsb;
 				nlsb++;
-				/* 只派发一个：两张卡的子树会互相重叠（`sk13` 里同一次
-				 * 点击命中 2 个实例，AIN 于是按了两次技能），
-				 * 取最先命中的那个即可。 */
-				break;
+				if (getenv("XSYS4_PARTS_EVENT_DBG"))
+					NOTICE("[pev]   -> 派发最紧 LSB slot=%d area=%ld",
+					       best_lsb, best_area);
 			}
 			if (nlsb && getenv("XSYS4_PARTS_EVENT_DBG"))
 				NOTICE("[pev] click=%d -> %d 个 LargeSkillButton", no, nlsb);

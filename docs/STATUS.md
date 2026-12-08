@@ -10,10 +10,10 @@
 
 | | |
 |---|---|
-| **阶段** | **已在本机 Linux 原生把战斗打起来并推进到第 3 回合**：`XSYS4_BOOT_RESUME=chk8_battle:/tmp/chk8/chk8.asd` + `XSYS4_RESUME_TYPE_ANY=1` 从检查点恢复，真实鼠标点中央 `960,540`（部件 `900001011`，274x274）触发 `SceneBattle@StartRound`，点 `1828,1025`（回合结束部件 `900000690`）推进；一次跑测内 `StartRound`=3、`ShowRound`=3、`ProcessPostPlayerTurn`=3、`ProcessEnemyAction`=3 **且全部返回**，敌方 8 只杂兵「突袭」结算伤害，`err=0`（引擎自截图 `battle_round3.png`）。正常流程侧：桌面全屏 + `XSYS4_AUTO_MAP` 已能过 TurnStart 进 `AdvQuestInfo`（`bt18` msg=550 err=0），尚未自然走到战斗 |
-| **最大卡点** | `[BATTLE-FULL-RUN]` 已从「打不起来」变成「**打不完**」：回合循环转起来了（`StartRound`=3），但没有攻击/技能输入，只会点「回合结束」挨打，敌人打不死、无胜利结算；另有 `MIS 一发动失败一` 特写常驻、战斗文本颜色标签 `[255, 80, 80]` 被原样打印、`[CH1-CLEAR]` 的 `NumberJp2`=-1（左上角 `0123456789` 残影） |
+| **阶段** | **已在本机 Linux 原生打出玩家的攻击伤害**：从检查点恢复进战斗后，`SceneBattle@RunSelectedSkill(cardId, skillIndex)`(24898) 真正执行技能——希露 skill 0「突击矢零一」命中 `怪物杂兵(8只)`，画面结算 **974 点伤害**（`w1_b.png`，同屏 `使用「突击矢零一」` + `受到了 974 点伤害`），`Game/Battle/Damage/HealView` 装载、`err=0`。回合循环（`StartRound`=3）与敌方行动（`ProcessEnemyAction`=3 全返回）由 D559 成立。正常流程侧：真实点击能开技能列表/AP 确认面板并执行**当前选中**的技能，攻击技暂由后门驱动（见卡点） |
+| **最大卡点** | `[BATTLE-FULL-RUN]` 从「打不完」推进到「**打得动、还打不赢**」：技能执行链与伤害结算已通（974 点），但**真实点击只能落到唯一有委托的那个 `LargeSkillButton`**（`slot=140220`，`m0=1`，子树 `228x162` @740,888 → 只放治疗术）；另外三个技能按钮（`133416/133525/133785`，m8 指向 `900000802/900000738/900000758`）**是 0x0 锚点、没有子件**，引擎按几何无从命中 ⇒ 攻击技（skill 0）只能由 `XSYS4_AUTO_SKILL=…:casts` 直调。8 只杂兵未清空、无胜利结算 |
 | **次级卡点** | `[WAITFORCLICK]`（D551 已证「多栈实例错位」是探针假象，`obj==this`），降为观察项；D553 的派发深度上限已从硬编码 4 改成可调（默认 64） |
-| **本轮做过的** | **D559（战斗回合循环打通 + `Array.Realloc` 运行时 A/B 成立）**：① 战斗内点击**必须真实鼠标事件**——`XSYS4_CLICK_AT`/`XSYS4_CLICK_EVERY` 注入在本场景 `[mouse]` 0 条、`StartRound` 恒 0，`xdotool mousemove --window $W x y click 1` 立刻成功；② 点位来自 `XSYS4_SHOT_PARTS_DUMP=1` 的部件表（695 行）：开打 `900001011 (960,540) 274x274`、回合结束 `900000690 (1749,986) 158x78`→中心 `1828,1025`、防御 `900000692`→`1836,889`；③ `ProcessEnemyAction`(24923) 由「1 次调用无限重试不返回」变成「**3 次调用全部返回**（`ret=0x3BE188`）+ `StartRound` 进第 2/3 回合」，敌人一次调用内跑完 8 只杂兵行动，`err=0`——D557 的 `Array.Realloc` 构造修正首次拿到战斗内运行时证据；④ 剩余缺口定位为「无攻击输入」，不是「循环不通」。 |
+| **本轮做过的** | **D560–D562（首次打出玩家伤害）**：① **`Parts_GetPartsDrag` 实装** —— 它原是 `HLL_TODO_EXPORT`，真实拖拽一按下就 `Unimplemented library function: PartsEngine.Parts_GetPartsDrag`（`u8` 实证）；现改为 `SetDrag` 的 getter（同一 `draggable` 字段，存档格式不动）。② **`XSYS4_AUTO_SKILL` 新增 `:cast` / `:casts`**：`OnClickSkill`(24897) 只是转调 `ShowUseApCount`(24957) 弹 AP 确认面板，**真正的执行器是** `SceneBattle@RunSelectedSkill(cardId, skillIndex)`(24898)；新后缀直调它，`XSYS4_AUTO_SKILL_IDX` 指定 skillIndex（默认 0）。③ **首次玩家伤害**：`w1`/`w2` 两跑，希露「突击矢零一」→ `怪物杂兵(8只) 受到了 974 点伤害`，并继续轮到 `Lv42 兰斯` 出手。④ `LargeSkillButton` 派发改「**子树包围盒最紧**优先」（原来「先命中」⇒ 228×162 面板吞掉两张卡的下沿、点哪张都放同一个技能）。⑤ `XSYS4_DRAG_DBG`：打印 drag down / begin / enter / dropped 与 `GetPartsDrag` 查询结果。**结论**：`[BATTLE-FULL-RUN]` 的「无攻击输入、无伤害结算」这一半已经清掉。 |
 | **判据** | 画面一律用引擎自截图（`XSYS4_SHOT_DIR` + Alt+S，且 alt+s 前空 ≥1.5s，否则会丢帧）；层/归属看 `[ctrl] SetActive id=N -> idx=M` 与 `[ctrl] layer … parts:` 清单；HLL 进展看 `python3 tools/offline/hll_hotness.py --todo ../logs/live_<tag>.log` 的输出是否为 0 |
 
 > **卡点必须挂债标签**：§0「最大卡点」里的 `` `[TAG]` `` 必须**逐字存在**于
@@ -226,7 +226,7 @@ Rance10_Port/xsystem4/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex       
 ## 4. 诊断开关（全部默认关，门禁会检查）
 
 <!-- STATS:BEGIN 由 tools/gen-doc-numbers.py 生成，不要手改 -->
-**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **321**（未标注 0）｜ HLL 源码口径 **3586 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 135 / 32** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
+**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **323**（未标注 0）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 137 / 32** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
 <!-- STATS:END -->
 
 最常用的：

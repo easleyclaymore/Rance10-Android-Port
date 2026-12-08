@@ -5090,7 +5090,9 @@ HLL_LIBRARY(PartsEngine,
 	    HLL_EXPORT(Parts_GetPartsPassCursor, PE_GetPartsPassCursor),
 	    HLL_EXPORT(Parts_GetPartsClickable, PE_GetPartsClickable),
 	    HLL_TODO_EXPORT(Parts_GetResetTimerByChangeInputStatus, PartsEngine_Parts_GetResetTimerByChangeInputStatus),
-	    HLL_TODO_EXPORT(Parts_GetPartsDrag, PartsEngine_Parts_GetPartsDrag),
+	    /* [D560] 拖拽攻击：AIN 在按下角色卡时查「可拖吗」。
+	     * 实装为 SetDrag 的 getter，不再是 TODO 桩。 */
+	    HLL_EXPORT(Parts_GetPartsDrag, PE_GetPartsDrag),
 	    /* [D312] 删除同名重复登记：本行原为 `HLL_TODO_EXPORT(Parts_GetParentPartsNumber, …)`，
 	    /* 与上方 HLL_EXPORT 重复，覆盖率把它算两次、工具误报 TODO。 */
 	    HLL_EXPORT(Parts_GetInputState, PE_GetInputState),

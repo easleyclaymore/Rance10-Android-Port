@@ -324,6 +324,10 @@ void PE_set_enable_input_process(int parts_no, bool enable);
 bool PE_get_enable_input_process(int parts_no);
 bool PE_GetPartsClickable(int parts_no);
 void PE_SetDrag(int parts_no, bool enable);
+/* [D560] `Parts.GetPartsDrag` 的 getter：`SetDrag` 的反向查询。
+ * 战斗里把角色卡拖到敌人身上发动攻击，AIN 在 mousedown 时问
+ * 「这张卡可拖吗」，之前是 HLL_TODO（返回 0 ⇒ 一律不可拖）。 */
+bool PE_GetPartsDrag(int parts_no);
 void PE_SetPartsGroupDecideOnCursor(int group_no, bool decide_on_cursor);
 void PE_SetPartsGroupDecideClick(int group_no, bool decide_click);
 void PE_SetOnCursorShowLinkPartsNumber(int parts_no, int link_parts_no);
