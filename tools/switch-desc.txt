@@ -281,3 +281,8 @@ XSYS4_PEV_DEPTH	[vm] 点击派发递归深度上限（默认 64）；战斗回�
 XSYS4_SP_WATCH_MAX	[vm 诊断] XSYS4_SP_WATCH 每函数的逐指令打印上限（默认 400）；看长函数第二轮循环的分支走向时要放大
 XSYS4_ARR_REALLOC_CTOR	[hll] =1 时 Array.Realloc 增长路径按结构类型构造新元素（跑构造函数）；默认 0 沿用「只置 -1」（D557）
 XSYS4_LSB_BAND	[parts] =0 回退「子树包含」旧判据；默认按「卡矩形上下半区」判技能按钮命中（上半 m0=0 攻击 / 下半 m0=1 治疗），一张卡两个技能位不再互抢
+XSYS4_SCST_DBG	[诊断] 每 2 秒 dump 全部 SceneStack 实例的 m1/m2/m6/m7，判定场景栈是否被 Exit 置为 finished
+XSYS4_SLOT_WATCH	[诊断] 单槽跟踪：每 2 秒打印指定堆槽的 page 指针/页类型/页索引/成员数，用来证明槽被提前释放并复用
+XSYS4_BADRECV_DBG	[诊断] CALLMETHOD 的接收者不是结构体页时告警（按 fno+slot 去重，上限 60 条）
+XSYS4_RECV_WATCH	[诊断] `<fno,...>` 打印这些方法接收者的真实槽号与结构名，用来比较 Exit/Join 是否落在同一实例
+XSYS4_PHASE_DUMP	[诊断] 每秒打印所有 SceneBattlePhase 实例的 m_sceneStack 指向的槽与真实页类型/m7

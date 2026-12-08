@@ -1439,6 +1439,69 @@ static void method_call_fno(int fno, int return_address)
 {
 	function_call(fno, return_address);
 	int struct_page = stack_pop().i;
+	/* [D571] XSYS4_BADRECV_DBG=1：CALLMETHOD 的接收者不是结构体页时告警。
+	 * 若 SceneStack 的方法被派发到「已被回收、复用成别的页」的槽，
+	 * IsFinish::set 会写 values[7] 越界，直接踩坏邻居页。
+	 * 按 (fno,slot) 去重，最多 60 条。 */
+	/* [D571] XSYS4_RECV_WATCH=<fno,fno,...>：打印这些方法的接收者页
+	 * 的真实槽号与结构索引，判定「Exit/Join 是否落在同一个 SceneStack」。 */
+	if (getenv("XSYS4_RECV_WATCH") && struct_page > 0) {
+		static int rw_n = -1, rw_f[16], rw_nf;
+		static int rw_rs[16][12], rw_ri[16][12], rw_ct[16];
+		if (rw_n < 0) {
+			const char *e = getenv("XSYS4_RECV_WATCH");
+			rw_n = 0;
+			while (e && *e && rw_nf < 16) {
+				rw_f[rw_nf++] = atoi(e);
+				while (*e && *e != ',') e++;
+				if (*e == ',') e++;
+			}
+		}
+		for (int k = 0; k < rw_nf; k++) {
+			if (rw_f[k] != fno)
+				continue;
+			struct page *rp = (size_t)struct_page < heap_size &&
+				heap[struct_page].type == VM_PAGE ? heap[struct_page].page : NULL;
+			int ri = rp ? (int)rp->index : -1;
+			int dup = 0;
+			for (int m = 0; m < rw_ct[k]; m++)
+				if (rw_rs[k][m] == struct_page && rw_ri[k][m] == ri)
+					dup = 1;
+			if (!dup && rw_ct[k] < 12) {
+				rw_rs[k][rw_ct[k]] = struct_page;
+				rw_ri[k][rw_ct[k]] = ri;
+				rw_ct[k]++;
+				const char *nm = (ri >= 0 && ri < (int)ain->nr_structures)
+					? ain->structures[ri].name : "?";
+				NOTICE("[recv] fno=%d slot=%d pty=%d stru=%d '%s' nr=%d ip=0x%zX",
+				       fno, struct_page, rp ? (int)rp->type : -1, ri,
+				       display_sjis0(nm), rp ? (int)rp->nr_vars : -1,
+				       instr_ptr);
+			}
+		}
+	}
+	if (getenv("XSYS4_BADRECV_DBG") && struct_page > 0 &&
+	    (size_t)struct_page < heap_size) {
+		static int br_n;
+		static int br_fno[60], br_slot[60];
+		struct page *bp = heap[struct_page].type == VM_PAGE
+			? heap[struct_page].page : NULL;
+		if ((!bp || bp->type != STRUCT_PAGE) && br_n < 60) {
+			int seen = 0;
+			for (int k = 0; k < br_n; k++)
+				if (br_fno[k] == fno && br_slot[k] == struct_page)
+					seen = 1;
+			if (!seen) {
+				br_fno[br_n] = fno;
+				br_slot[br_n] = struct_page;
+				br_n++;
+				NOTICE("[badrecv] fno=%d slot=%d ty=%d pty=%d nr=%d ip=0x%zX",
+				       fno, struct_page, (int)heap[struct_page].type,
+				       bp ? (int)bp->type : -1,
+				       bp ? (int)bp->nr_vars : -1, instr_ptr);
+			}
+		}
+	}
 	set_struct_page(struct_page);
 	heap[call_stack[call_stack_ptr-1].page_slot].page->local.struct_ptr = struct_page;
 	/* `this` 槽是在 function_call() 记下操作数深度之后才弹出的，
@@ -1745,8 +1808,64 @@ static void method_call(int nargs, int return_address)
 			stack_ptr = 0;
 		return;
 	}
-	stack_pop();                          /* 弹掉 fno */
+	stack_pop();                          /* 弹 fno */
 	int obj = stack_pop().i;              /* 弹 obj */
+	/* [D571] XSYS4_RECV_WATCH=<fno,...>：v12 CALLMETHOD 的接收者真实身份。
+	 * 换到这个位置——方法调用全走本分支，method_call_fno 是死路径。 */
+	if (getenv("XSYS4_RECV_WATCH") && obj > 0) {
+		static int rw_nf = -1, rwf[16];
+		static int rws[16][16], rwi[16][16], rwc[16];
+		if (rw_nf < 0) {
+			const char *e = getenv("XSYS4_RECV_WATCH");
+			while (e && *e && rw_nf < 16) {
+				rwf[rw_nf++] = atoi(e);
+				while (*e && *e != ',') e++;
+				if (*e == ',') e++;
+			}
+			if (rw_nf < 0) rw_nf = 0;
+		}
+		for (int k = 0; k < rw_nf; k++) {
+			if (rwf[k] != fno) continue;
+			struct page *rp = (size_t)obj < heap_size &&
+				heap[obj].type == VM_PAGE ? heap[obj].page : NULL;
+			int ri = rp ? (int)rp->index : -1;
+			int dup = 0;
+			for (int m = 0; m < rwc[k]; m++)
+				if (rws[k][m] == obj && rwi[k][m] == ri) dup = 1;
+			if (!dup && rwc[k] < 16) {
+				rws[k][rwc[k]] = obj; rwi[k][rwc[k]] = ri; rwc[k]++;
+				const char *nm = (ri >= 0 && ri < (int)ain->nr_structures)
+					? ain->structures[ri].name : "?";
+				NOTICE("[recv] fno=%d obj=%d pty=%d stru=%d '%s' nr=%d ip=0x%zX",
+				       fno, obj, rp ? (int)rp->type : -1, ri,
+				       display_sjis0(nm), rp ? (int)rp->nr_vars : -1, instr_ptr);
+			}
+		}
+	}
+	/* [D571] XSYS4_PHASE_DUMP=1：每秒打印所有 SceneBattlePhase 实例的
+	 * m_sceneStack（memb[6]）指向的槽与其真实页类型，判定持有者是否指向真栈。 */
+	if (getenv("XSYS4_PHASE_DUMP")) {
+		static uint32_t ph_last;
+		uint32_t ph_now = SDL_GetTicks();
+		if (!ph_last || ph_now - ph_last >= 1000) {
+			ph_last = ph_now;
+			for (size_t i = 1; i < heap_size; i++) {
+				struct page *pp = heap[i].page;
+				if (!pp || heap[i].type != VM_PAGE || pp->type != STRUCT_PAGE)
+					continue;
+				if (pp->index != 733 || pp->nr_vars < 7)
+					continue;
+				int h = pp->values[6].i;
+				struct page *hp = (h > 0 && (size_t)h < heap_size &&
+					heap[h].type == VM_PAGE) ? heap[h].page : NULL;
+				NOTICE("[phase] slot=%d m_sceneStack=%d ty=%d stru=%d nr=%d m7=%d",
+				       (int)i, h, hp ? (int)hp->type : -1,
+				       hp ? (int)hp->index : -1,
+				       hp ? (int)hp->nr_vars : -1,
+				       (hp && hp->nr_vars > 7) ? hp->values[7].i : -99);
+			}
+		}
+	}
 	/* [D500-j] AIN v12 的 CALLMETHOD 全走这里（不是 method_call_fno）。
 	 * 254（UpdateActivity）被 250 调用时 obj 就是 CActivity 活动对象
 	 * （DUMP_AT 0x7b04 实证 struct=7）——记下来给帧泵每帧步进用。 */
@@ -7710,6 +7829,71 @@ void vm_frame_pump(void)
 	static uint32_t last_tick;
 	static bool auto_map_done;
 	auto_parts_click();
+
+	/* [D569] XSYS4_G6_DBG=1：每秒统计一次 BeginUpdate(global6) / EndUpdate(global7)
+	 * 委托数组的存活率。实测 266 次 AddBeginUpdateEvent、3950 次
+	 * CallPartsUpdateEvent，但被派发的 `Parts@OnUpdateFlat` 只有 8 次 ——
+	 * 这里直接分辨「数组没涨」还是「涨了但元素页被清空」。 */
+	/* [D570] XSYS4_SCST_DBG=1：每 2 秒 dump 全部 SceneStack 实例的 m7，
+	 * 检验「Exit 写的实例 ≠ Join 读的实例」。 */
+	if (getenv("XSYS4_SCST_DBG")) {
+		static uint32_t sc_last;
+		uint32_t sc_now = SDL_GetTicks();
+		if (!sc_last || sc_now - sc_last >= 2000) {
+			sc_last = sc_now;
+			/* [D570] XSYS4_SLOT_WATCH=<slot>：单槽跟踪，看它是不是被
+			 * 提前释放（type 失效/槽被别的东西复用）。 */
+			const char *wslot = getenv("XSYS4_SLOT_WATCH");
+			if (wslot && *wslot) {
+				int want = atoi(wslot);
+				if (want > 0 && (size_t)want < heap_size) {
+					struct page *p = heap[want].page;
+					NOTICE("[slotw] slot=%d page=%p type=%d index=%d nr_vars=%d m7=%d heap_size=%d",
+					       want, (void *)p,
+					       p ? (int)p->type : -1,
+					       p ? (int)p->index : -1,
+					       p ? (int)p->nr_vars : -1,
+					       (p && p->nr_vars > 7) ? p->values[7].i : -99,
+					       (int)heap_size);
+				}
+			}
+			int scst = vm_struct_named("SceneStack");
+			if (scst >= 0) {
+				for (size_t i = 1; i < heap_size; i++) {
+					struct page *p = heap[i].page;
+					if (!p || p->type != STRUCT_PAGE ||
+					    p->index != scst || p->nr_vars < 8)
+						continue;
+					NOTICE("[scst] slot=%d m1=%d m2=%d m6=%d m7=%d",
+					       (int)i, p->values[1].i, p->values[2].i,
+					       p->values[6].i, p->values[7].i);
+				}
+			}
+		}
+	}
+	if (getenv("XSYS4_G6_DBG")) {
+		static time_t g6_last;
+		time_t g6_now = time(NULL);
+		if (g6_now != g6_last) {
+			g6_last = g6_now;
+			for (int gi = 6; gi <= 7; gi++) {
+				int a = heap[0].page->values[gi].i;
+				struct page *ap = (a > 0 && (size_t)a < heap_size)
+						  ? heap[a].page : NULL;
+					int nr = ap ? (int)ap->nr_vars : -1;
+					int nul = 0, live = 0, emp = 0;
+					for (int i = 0; ap && i < nr; i++) {
+						int sl = ap->values[i].i;
+						if (sl <= 0) { nul++; continue; }
+						struct page *ip = (size_t)sl < heap_size
+								  ? heap[sl].page : NULL;
+						if (ip && ip->nr_vars > 0) live++; else emp++;
+					}
+					NOTICE("[g%d] nr=%d null=%d live=%d empty=%d",
+					       gi, nr, nul, live, emp);
+			}
+		}
+	}
 	/* [D307] XSYS4_FN_LIST=<子串>：一次性把名字里含该子串的 AIN 函数
 	 * （函数号 / 代码地址 / 名字）打到日志里。
 	 *

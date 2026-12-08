@@ -10,8 +10,8 @@
 
 | | |
 |---|---|
-| **阶段** | **战斗打到「胜负视图」了，但退出仍在自旋**：`r20` 只打两张卡时 `isActionAvailable`(24884) 仍为真 → `BattleSkillSelector@SetControlEnable(1)`，游戏是在等玩家继续下指令（不是死锁）；`r21` 连打 14 次后 `CheckEndBattle`(24955) 20 次、`BattleScenes::RunWinLoseView`(25949) **8 次**（嵌套 csp 51→68→85）、`SceneStack::Exit` 1809 次 —— **胜负判定与胜负视图入口已经通了**。`r22` 里 `Parts@OnUpdateFlat`(29553) 跑 4 次、`Parts@IsMotionFlat`(29509) 3774 次，战斗相位 lambda 每帧 `SceneStack::Exit`（1463 次）；`r23` 开 `XSYS4_FLATEND_STOP_IS_END=1` → `WinLoseView@Run`(24974) 3 次、Exit 1811 次 |
-| **最大卡点** | `[BATTLE-FULL-RUN]` 收窄成两段：① **胜负视图退不出去** —— `WinLoseView@0`(24972) 只在 `Parts@SetOnFinishFlatEvent`(29525) 注册的「flat 播完」委托里 `SceneStack@Exit`，而 `Parts@OnUpdateFlat`(29553) 的判据是 `Parts@IsMotionFlat`(29509) → `PE_IsPartsFlatEnd`（`frame == end_frame`）；② **flat 帧推进不到 end** —— `r23` `[flatend]` 实测胜负演出 `900001106`（75 帧、fps=60、loaded=1）一路 0→70 帧后停住，`stop=0/0`、`jump=-1`、`maxf=76`，`IsPartsFlatEnd` 恒假 ⇒ 委托永不触发、战斗场景永不退出、`SceneStack::Exit` 每帧自旋 |
+| **阶段** | **D569–D571 定性：胜负视图不是卡点。**`[recv]` 实测 `IsFinish::get`(29648)/`SceneStack@Exit`(29658)/`IsFinish::set`(29650) 的接收者**全部是真 `SceneStack`**（`stru=1117 nr=8`），`[rebuild]` 从未命中 SceneStack 方法 —— 没有陈旧句柄、没有 phantom 重建；`[phase]` 实测 `SceneBattlePhase`(733) 的 `m_sceneStack` 指向真栈且 `m7` 由 0→1。`getBattleResultType`(24975)=6、`RunWinLoseView`(25949)=2、`WinLoseView@Run`(24974)=2 —— **胜负结果与胜负视图构造、播放、退出都跑完了**。那 1800+ 次 `SceneStack@Exit`（`ret=0x3C4B4E`）是战斗相位 lambda 在栈已 finished 之后的**幂等重复调用**（注册后从不注销），不是卡点 |
+| **最大卡点** | `[BATTLE-FULL-RUN]` 改成「**输了 + 资源名解析失败**」：① 目前这场杂兵战我方全灭，画面停在 **GAMEOVER（败北）视图**（`r37` 引擎自截图实证），所以流程不是被自旋卡住，而是**没有打赢**；② 该视图背景是绿色噪点、文本 `[128,200,255]`/`[255,80,80]` 颜色标签原样输出 —— 因为 `Invalid CG name: シス／卡牌／…` 这类名字解析失败，贴图拿不到；③ 战斗相位 lambda 不注销导致每帧重复 `Exit`（1800+/分钟），属于泄漏而非死锁 |
 | **次级卡点** | `[WAITFORCLICK]`（D551 已证「多栈实例错位」是探针假象，`obj==this`），降为观察项；D553 的派发深度上限已从硬编码 4 改成可调（默认 64） |
 | **本轮做过的** | **D568（把「打完了」这条链一路钉到 flat）**：① 反汇编 `WinLoseView@0`(24972)：`InitAsFlat`(29438) → `SetOnFinishFlatEvent`(29525) → 委托内容是 `this[2].SceneStack.Exit()`(29658)，即**胜负视图的唯一出口是 flat 播完**；② 顺着 `Parts@RegisterFlatEvent`(29505) 找到逐帧链路：`AFL_Parts_AddBeginUpdateEvent` → `Parts@OnUpdateFlat`(29553) → `IsMotionFlat`(29509) → `PE_IsPartsFlatEnd`；③ `XSYS4_FLATEND_STOP_IS_END=1` 首跑 **启动段 segfault** —— `PE_IsPartsFlatEnd` 的 stop 分支解引用 `root_state->stopped` 没判空，已改成 `(f->root_state && f->root_state->stopped)` 并重建（`src/parts/flat.c`，二进制 md5 `44094beac35aae21aa57be682b6e26e8`）；④ `r20`–`r23` 四轮真桌面真全屏（`0,0` + `1920x1080`）计数如上表所述 |
 | **判据** | 画面一律用引擎自截图（`XSYS4_SHOT_DIR` + Alt+S，且 alt+s 前空 ≥1.5s，否则会丢帧）；层/归属看 `[ctrl] SetActive id=N -> idx=M` 与 `[ctrl] layer … parts:` 清单；HLL 进展看 `python3 tools/offline/hll_hotness.py --todo ../logs/live_<tag>.log` 的输出是否为 0 |
@@ -241,7 +241,7 @@ Rance10_Port/xsystem4/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex       
 ## 4. 诊断开关（全部默认关，门禁会检查）
 
 <!-- STATS:BEGIN 由 tools/gen-doc-numbers.py 生成，不要手改 -->
-**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **325**（未标注 0）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 142 / 32** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
+**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **331**（未标注 1）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 144 / 32** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
 <!-- STATS:END -->
 
 最常用的：
