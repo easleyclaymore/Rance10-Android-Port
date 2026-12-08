@@ -20,6 +20,58 @@
 #include "parts.h"
 #include "parts_internal.h"
 
+
+/* [D573] CG 名归一化回退：兰斯的资源名里大量出现全角 `／`、全角数字
+ * （`シス／数字／幅１６／黄`），而 .afa 索引里是 ASCII 写法。
+ * 原样查不到时，把全角实心斜杠/数字/字母/全角空格折成 ASCII 再查一次。
+ * 只对 ASSET_CG 生效，不动其它资产类型。 */
+static char *cg_name_normalize(const char *s)
+{
+	size_t n = strlen(s), o = 0;
+	char *out = xmalloc(n + 1);
+	bool changed = false;
+	for (size_t i = 0; i < n; ) {
+		unsigned char c = (unsigned char)s[i];
+		if (c == 0xEF && i + 2 < n && (unsigned char)s[i+1] == 0xBC) {
+			unsigned char b = (unsigned char)s[i+2];
+			if (b == 0x8F) { out[o++] = '/'; i += 3; changed = true; continue; }
+			if (b >= 0x90 && b <= 0x99) {
+				out[o++] = (char)('0' + (b - 0x90)); i += 3; changed = true; continue;
+			}
+			if (b >= 0xA1 && b <= 0xBA) {
+				out[o++] = (char)('A' + (b - 0xA1)); i += 3; changed = true; continue;
+			}
+		} else if (c == 0xEF && i + 2 < n && (unsigned char)s[i+1] == 0xBD) {
+			unsigned char b = (unsigned char)s[i+2];
+			if (b >= 0x81 && b <= 0x9A) {
+				out[o++] = (char)('a' + (b - 0x81)); i += 3; changed = true; continue;
+			}
+		} else if (c == 0xE3 && i + 2 < n && (unsigned char)s[i+1] == 0x80 &&
+			   (unsigned char)s[i+2] == 0x80) {
+			out[o++] = ' '; i += 3; changed = true; continue;
+		}
+		out[o++] = s[i++];
+	}
+	out[o] = '\0';
+	if (!changed) { free(out); return NULL; }
+	return out;
+}
+
+/* 先原样查，失败再归一化查；命中时打一条 [cgnorm] 便于核对。 */
+static bool cg_asset_exists(const char *name, int *id_out)
+{
+	if (asset_exists_by_name(ASSET_CG, name, id_out))
+		return true;
+	char *norm = cg_name_normalize(name);
+	if (!norm)
+		return false;
+	bool ok = asset_exists_by_name(ASSET_CG, norm, id_out);
+	if (ok && getenv("XSYS4_CGNORM_DBG"))
+		NOTICE("[cgnorm] '%s' -> '%s'", display_sjis0(name), norm);
+	free(norm);
+	return ok;
+}
+
 static struct parts_construction_process *get_cproc(int parts_no, int state)
 {
 	return parts_get_construction_process(parts_get(parts_no), state);
@@ -93,7 +145,7 @@ bool PE_AddCreateCGToProcess(int parts_no, struct string *cg_name, int state)
 	if (!parts_state_valid(--state))
 		return false;
 
-	if (!asset_exists_by_name(ASSET_CG, cg_name->text, NULL)) {
+	if (!cg_asset_exists(cg_name->text, NULL)) {
 		WARNING("Invalid CG name: %s", display_sjis0(cg_name->text));
 		return false;
 	}
@@ -221,7 +273,7 @@ bool PE_AddDrawCutCGToPartsConstructionProcess(int parts_no, struct string *cg_n
 	if (!parts_state_valid(--state))
 		return false;
 
-	if (!asset_exists_by_name(ASSET_CG, cg_name->text, NULL)) {
+	if (!cg_asset_exists(cg_name->text, NULL)) {
 		WARNING("Invalid CG name: %s", display_sjis0(cg_name->text));
 		return false;
 	}
@@ -246,7 +298,7 @@ bool PE_AddCopyCutCGToPartsConstructionProcess(int parts_no, struct string *cg_n
 	if (!parts_state_valid(--state))
 		return false;
 
-	if (!asset_exists_by_name(ASSET_CG, cg_name->text, NULL)) {
+	if (!cg_asset_exists(cg_name->text, NULL)) {
 		WARNING("Invalid CG name: %s", display_sjis0(cg_name->text));
 		return false;
 	}

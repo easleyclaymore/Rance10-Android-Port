@@ -6,7 +6,7 @@
 新增开关必须带一行用途说明，否则本表会显示 `—`，
 它同时是一个可量化的债：`tools/gen-switches.py --check` 的返回值就是未标注数量。
 
-共 **331** 个开关，其中 **1** 个没有就近注释。
+共 **332** 个开关，其中 **1** 个没有就近注释。
 
 **用途一栏的两种来源**：
 
@@ -150,6 +150,7 @@
 | 其它 | `XSYS4_CB_NO_GATE` | `src/parts/parts.c:331` | [D517r A/B 回退] =1 关掉 checkbox 的 click_pending 保护门（Begin 推送不再跳过刚点过的部件），复现全屏生效链死循环用 |
 | 其它 | `XSYS4_CB_READ_DBG` | `src/parts/parts.c:409` | [取证] AIN 轮询读 checkbox 状态（[cbr] read no=N -> V，7353 → PE_PollCheckBoxChecked），定位生效链断点。D517r 起探针在轮询函数里；引擎内部读（渲染）不打。配额 400 条，配置页 ~1 秒打满——全程判据用 [gfx] 落痕 |
 | 其它 | `XSYS4_CB_SET_DBG` | `src/parts/parts.c:360` | [取证] PE_CheckBoxChecked 调用（[cbset] no=N checked=V），判断 AIN 同步的勾选态 |
+| 其它 | `XSYS4_CGNORM_DBG` | `src/parts/construction.c:69` | CG 名归一化回退命中时打 [cgnorm]（D573） |
 | 其它 | `XSYS4_CGSET_DBG` | `src/parts/parts.c:2641` | [诊断] 打印每次 `SetPartsCG`（部件号 / 状态 / 图名），回答「AIN 到底给谁换过图」 |
 | 其它 | `XSYS4_CG_AREA_DBG` | `src/parts/render.c:709` | [D292 诊断] 只对面积够大的部件（立绘 1920x1080 量级，w 或 h >= 400）打印纹理尺寸 / 部件 w,h / surface_area / 最终采样 r；用来区分「立绘只画出一部分」是采样区域退化（r.w 或 r.h 为 0）还是纹理本身不对 |
 | 其它 | `XSYS4_CG_EXIST_DBG` | `src/hll/CGManager.c:49` | [D292 诊断] 打印 `CGManager.IsExist` 的每次询问与结果；值=1 打全部，值=子串只打含该 UTF-8 子串的名字（如 `=希露`）。用来回答「AIN 到底问过哪个 CG 名、引擎答了什么」——立绘回退成 `立／？？？` 时必须先确认 AIN 问过 `立／希露／基本` |
