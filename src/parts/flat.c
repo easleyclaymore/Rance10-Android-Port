@@ -1311,7 +1311,7 @@ bool PE_IsPartsFlatEnd(int parts_no, int state)
 	 * 置真，会让 `parts_flat_update` 提前 return）和 `root_state->stopped`
 	 * （脚本 stop 键）。**表现上都是「不再推进」**，所以两者都要算。 */
 	if (!end && getenv("XSYS4_FLATEND_STOP_IS_END") &&
-	    (f->stopped || f->root_state->stopped))
+	    (f->stopped || (f->root_state && f->root_state->stopped)))
 		end = true;
 	/* [D255] 注意上面**不能**再要求 `jump_target == -1`：jump_target 只在
 	 * `flat_advance_layer()` 里被消费并置 -1，而一旦 flat 停止推进，

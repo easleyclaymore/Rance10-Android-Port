@@ -8497,6 +8497,31 @@ int vm_execute_ain(struct ain *program)
 				}
 				free(full);
 			}
+			/* [D567] 战斗体检：恢复后扫一遍堆里的 Party(993) 结构，
+			 * 打出 m_hp（memb[4]）。Party 全灭（m_hp==0 / 队长 HP 0）
+			 * 会让 CheckEndBattle 每回合立刻为真，StartRound 首句就 return。
+			 * XSYS4_DUMP_PARTY_HP=1 开。 */
+			{
+				const char *dph = getenv("XSYS4_DUMP_PARTY_HP");
+				if (dph && atoi(dph) > 0) {
+					int n = 0;
+					for (int i = 1; i < heap_size; i++) {
+						struct page *pg = heap[i].page;
+						if (!pg || pg->type != STRUCT_PAGE)
+							continue;
+						if (pg->index == 993 && pg->nr_vars >= 5) {
+							NOTICE("[partyhp] slot=%d Party m_hp=%d"
+							       " availableCount=%d",
+							       i, pg->values[4].i,
+							       pg->values[3].i);
+							n++;
+						}
+						if (n >= 8)
+							break;
+					}
+					NOTICE("[partyhp] Party structs found: %d", n);
+				}
+			}
 			/* [D523] 恢复后 instr_ptr/调用栈已是快照点：直接进执行
 			 * 循环从快照指令继续。**不能**再走 vm_call(main)——
 			 * 它会把 instr_ptr 重置到 main 入口（实测 resume7：

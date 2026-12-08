@@ -10,10 +10,10 @@
 
 | | |
 |---|---|
-| **阶段** | **真桌面真全屏跑测通过，回合仍停在第一回合**：`r12`–`r16` 全部在 `DISPLAY=:0` 上跑，`xfs` 发 EWMH 后 `xdotool getwindowgeometry` = `0,0` + `1920x1080`（满屏）。战斗侧实测：开战点 `960,540` → `StartRound` hits=1、`ShowRound` hits=1；`RunSelectedSkill` 12/30/80 次、`ProcessAttack` 29/57 次，伤害文本照旧打印；但 `ProcessEnemyAction` 恒 0、`SceneBattleResult@CalcResult/Run` 0 次、`OnDeadEnemy` 0–1 次 —— 8 只杂兵没清空、没有胜利结算 |
-| **最大卡点** | `[BATTLE-FULL-RUN]` 的旧结论（`chk8` 是"结果已判定"的快照、`BattleResult.Type != 0`）**已被实测证伪**：临时加开关打印 `Global[272]`，得到 `struct #936`、`BattleResult.Type` = **0**，清零前后都是 0（`r12` `[brfix] 0 -> 0`），该开关已回退、不进代码。真正的缺口在回合交接：`ProcessPostPlayerTurn` 最多跑 1 次、`ProcessEnemyAction` 一次都没有，`SceneBattleResult` 从未构造；而日志里 `EnemyActionIconBase` 已装载、**`ButtonTurnEnd` 相关活动 0 条** —— 恢复后没有「回合结束 / 战斗指令」这一支活动，回合自然交不出去 |
+| **阶段** | **战斗打到「胜负视图」了，但退出仍在自旋**：`r20` 只打两张卡时 `isActionAvailable`(24884) 仍为真 → `BattleSkillSelector@SetControlEnable(1)`，游戏是在等玩家继续下指令（不是死锁）；`r21` 连打 14 次后 `CheckEndBattle`(24955) 20 次、`BattleScenes::RunWinLoseView`(25949) **8 次**（嵌套 csp 51→68→85）、`SceneStack::Exit` 1809 次 —— **胜负判定与胜负视图入口已经通了**。`r22` 里 `Parts@OnUpdateFlat`(29553) 跑 4 次、`Parts@IsMotionFlat`(29509) 3774 次，战斗相位 lambda 每帧 `SceneStack::Exit`（1463 次）；`r23` 开 `XSYS4_FLATEND_STOP_IS_END=1` → `WinLoseView@Run`(24974) 3 次、Exit 1811 次 |
+| **最大卡点** | `[BATTLE-FULL-RUN]` 收窄成两段：① **胜负视图退不出去** —— `WinLoseView@0`(24972) 只在 `Parts@SetOnFinishFlatEvent`(29525) 注册的「flat 播完」委托里 `SceneStack@Exit`，而 `Parts@OnUpdateFlat`(29553) 的判据是 `Parts@IsMotionFlat`(29509) → `PE_IsPartsFlatEnd`（`frame == end_frame`）；② **flat 帧推进不到 end** —— `r23` `[flatend]` 实测胜负演出 `900001106`（75 帧、fps=60、loaded=1）一路 0→70 帧后停住，`stop=0/0`、`jump=-1`、`maxf=76`，`IsPartsFlatEnd` 恒假 ⇒ 委托永不触发、战斗场景永不退出、`SceneStack::Exit` 每帧自旋 |
 | **次级卡点** | `[WAITFORCLICK]`（D551 已证「多栈实例错位」是探针假象，`obj==this`），降为观察项；D553 的派发深度上限已从硬编码 4 改成可调（默认 64） |
-| **本轮做过的** | **D566（真桌面真全屏 + 回合链复核）**：① 按用户要求全部改在桌面跑（`DISPLAY=:0` + `tools/bin/xfs` 发 `_NET_WM_STATE_FULLSCREEN`），`r12`–`r16` 五轮几何全是 `0,0 1920x1080`，坐标不再被 Unity 顶栏/侧栏挤压。② 反汇编 `BattleProcess@Init`(24824) 确认它只 `this[0]=context`、**不重置** `BattleResult`；`BattleResult@Type::set`(27291) 存在但没人调。③ 加过 `XSYS4_CLEAR_BATTLE_RESULT` 临时开关做 A/B：`r12` 打出 `BattleResult.Type 0 -> 0`，说明 `chk8` 里这个字段本来就是 0，`CheckEndBattle` 的"结果态残留"假设不成立，开关已回退、`vm.c` 与 `85057245` 一致。④ 逐轮计数：`r12` 12 次 `RunSelectedSkill`/1 次 `ProcessPostPlayerTurn`/0 次 `ProcessEnemyAction`；`r13` 30 次技能、29 次 `ProcessAttack`、`OnDeadEnemy` 1 次；`r14` 80 次技能、57 次 `ProcessAttack`、`StartRound` 仍 1；`r15` 在底部黑块区扫 8 个点全部无推进；`r16` 关掉 `XSYS4_LSB_BAND` 复跑，仍是 `StartRound=1 / ProcessPostPlayerTurn=0 / ProcessEnemyAction=0` —— 与 D563 判据无关。⑤ 日志侧新线索：`Game/Battle/EnemyAction/EnemyActionIconBase` 已装载，而 `ButtonTurnEnd` 相关活动 0 条，回合结束入口缺席 |
+| **本轮做过的** | **D568（把「打完了」这条链一路钉到 flat）**：① 反汇编 `WinLoseView@0`(24972)：`InitAsFlat`(29438) → `SetOnFinishFlatEvent`(29525) → 委托内容是 `this[2].SceneStack.Exit()`(29658)，即**胜负视图的唯一出口是 flat 播完**；② 顺着 `Parts@RegisterFlatEvent`(29505) 找到逐帧链路：`AFL_Parts_AddBeginUpdateEvent` → `Parts@OnUpdateFlat`(29553) → `IsMotionFlat`(29509) → `PE_IsPartsFlatEnd`；③ `XSYS4_FLATEND_STOP_IS_END=1` 首跑 **启动段 segfault** —— `PE_IsPartsFlatEnd` 的 stop 分支解引用 `root_state->stopped` 没判空，已改成 `(f->root_state && f->root_state->stopped)` 并重建（`src/parts/flat.c`，二进制 md5 `44094beac35aae21aa57be682b6e26e8`）；④ `r20`–`r23` 四轮真桌面真全屏（`0,0` + `1920x1080`）计数如上表所述 |
 | **判据** | 画面一律用引擎自截图（`XSYS4_SHOT_DIR` + Alt+S，且 alt+s 前空 ≥1.5s，否则会丢帧）；层/归属看 `[ctrl] SetActive id=N -> idx=M` 与 `[ctrl] layer … parts:` 清单；HLL 进展看 `python3 tools/offline/hll_hotness.py --todo ../logs/live_<tag>.log` 的输出是否为 0 |
 
 > **卡点必须挂债标签**：§0「最大卡点」里的 `` `[TAG]` `` 必须**逐字存在**于
@@ -241,7 +241,7 @@ Rance10_Port/xsystem4/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex       
 ## 4. 诊断开关（全部默认关，门禁会检查）
 
 <!-- STATS:BEGIN 由 tools/gen-doc-numbers.py 生成，不要手改 -->
-**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **324**（未标注 0）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 141 / 32** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
+**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **325**（未标注 0）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 142 / 32** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
 <!-- STATS:END -->
 
 最常用的：
