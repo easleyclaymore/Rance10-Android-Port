@@ -10,10 +10,10 @@
 
 | | |
 |---|---|
-| **阶段** | **真实点击能打出伤害，但回合循环起不来**：`D563` 的上下半区判据让点卡就能放技能（`y2` 814 点、`r4` 354 点、`r10` 831 点、`r9` 891 点 COMBO）。`D565` 把战斗推进链查清楚了：开战钮的真实命中点是 `960,540`（`StartRound` hits=1 确认），但 `StartRound` 第一句就是 `if (CheckEndBattle(0)) return;` —— 我们手上唯一的战斗快照 `chk8` 一进去 `CheckEndBattle` 就返回真，`StartRound` 立刻 return，**回合永远不会往后走**，所以 8 只杂兵打不完、没有胜利结算 |
-| **最大卡点** | `[BATTLE-FULL-RUN]` 的根因**不在输入、不在伤害**，而在入口状态：`chk8` 是一份「结果已判定」的快照（`CheckEndBattle` 一进来就为真），`StartRound` 每次都在第一句返回，`ProcessPostPlayerTurn`/`ProcessEnemyAction` 一次都没跑（`calltotal` 实测 24886/24923 均为 0）。战斗图右侧的 `胜利→前进 / 败北→GAMEOVER / 超时→前进` 只是说明文字、不是按钮（`r11` 点 `1890,435` 两次画面无变化）。`chk4`/`chk6` 恢复后落在 `QuestMap`（任务地图），不是战斗 |
+| **阶段** | **真桌面真全屏跑测通过，回合仍停在第一回合**：`r12`–`r16` 全部在 `DISPLAY=:0` 上跑，`xfs` 发 EWMH 后 `xdotool getwindowgeometry` = `0,0` + `1920x1080`（满屏）。战斗侧实测：开战点 `960,540` → `StartRound` hits=1、`ShowRound` hits=1；`RunSelectedSkill` 12/30/80 次、`ProcessAttack` 29/57 次，伤害文本照旧打印；但 `ProcessEnemyAction` 恒 0、`SceneBattleResult@CalcResult/Run` 0 次、`OnDeadEnemy` 0–1 次 —— 8 只杂兵没清空、没有胜利结算 |
+| **最大卡点** | `[BATTLE-FULL-RUN]` 的旧结论（`chk8` 是"结果已判定"的快照、`BattleResult.Type != 0`）**已被实测证伪**：临时加开关打印 `Global[272]`，得到 `struct #936`、`BattleResult.Type` = **0**，清零前后都是 0（`r12` `[brfix] 0 -> 0`），该开关已回退、不进代码。真正的缺口在回合交接：`ProcessPostPlayerTurn` 最多跑 1 次、`ProcessEnemyAction` 一次都没有，`SceneBattleResult` 从未构造；而日志里 `EnemyActionIconBase` 已装载、**`ButtonTurnEnd` 相关活动 0 条** —— 恢复后没有「回合结束 / 战斗指令」这一支活动，回合自然交不出去 |
 | **次级卡点** | `[WAITFORCLICK]`（D551 已证「多栈实例错位」是探针假象，`obj==this`），降为观察项；D553 的派发深度上限已从硬编码 4 改成可调（默认 64） |
-| **本轮做过的** | **D565（战斗推进链取证 + 结果态确认）**：① 用 `XSYS4_CALL_TRACE=24883,24886,24923,24955,24898` + `XSYS4_CALL_TRACE_TOTAL=1` 拿到真实次数：开战点 `960,540` → `StartRound` hits=1；`ProcessPostPlayerTurn`/`ProcessEnemyAction` 恒为 0；攻击 `RunSelectedSkill` 正常（2 次、831/891 点伤害）。② 反汇编 `StartRound(0x3bd54a)` 首段：`CheckEndBattle(0)` 为真即 `RETURN`（0x3bd570→0x3bd57c），后面的 `ShowRound`/`SetNewEnemyAction` 全被跳过 —— 这就是「有伤害、无回合」的机制原因。③ 反汇编 `Run(24882)` 确认 `StartRound` 只由 `SceneBattle@<lambda …@Run()>`(36934) 调度，没有按钮回调。④ `r11` 验证右侧 `前进` 非按钮；`chk4`/`chk6` 恢复落在 `QuestMap`。⑤ 结论：下一步要拿**活的战斗入口**（从剧情/任务流自然进战斗），而不是这份结果态快照 |
+| **本轮做过的** | **D566（真桌面真全屏 + 回合链复核）**：① 按用户要求全部改在桌面跑（`DISPLAY=:0` + `tools/bin/xfs` 发 `_NET_WM_STATE_FULLSCREEN`），`r12`–`r16` 五轮几何全是 `0,0 1920x1080`，坐标不再被 Unity 顶栏/侧栏挤压。② 反汇编 `BattleProcess@Init`(24824) 确认它只 `this[0]=context`、**不重置** `BattleResult`；`BattleResult@Type::set`(27291) 存在但没人调。③ 加过 `XSYS4_CLEAR_BATTLE_RESULT` 临时开关做 A/B：`r12` 打出 `BattleResult.Type 0 -> 0`，说明 `chk8` 里这个字段本来就是 0，`CheckEndBattle` 的"结果态残留"假设不成立，开关已回退、`vm.c` 与 `85057245` 一致。④ 逐轮计数：`r12` 12 次 `RunSelectedSkill`/1 次 `ProcessPostPlayerTurn`/0 次 `ProcessEnemyAction`；`r13` 30 次技能、29 次 `ProcessAttack`、`OnDeadEnemy` 1 次；`r14` 80 次技能、57 次 `ProcessAttack`、`StartRound` 仍 1；`r15` 在底部黑块区扫 8 个点全部无推进；`r16` 关掉 `XSYS4_LSB_BAND` 复跑，仍是 `StartRound=1 / ProcessPostPlayerTurn=0 / ProcessEnemyAction=0` —— 与 D563 判据无关。⑤ 日志侧新线索：`Game/Battle/EnemyAction/EnemyActionIconBase` 已装载，而 `ButtonTurnEnd` 相关活动 0 条，回合结束入口缺席 |
 | **判据** | 画面一律用引擎自截图（`XSYS4_SHOT_DIR` + Alt+S，且 alt+s 前空 ≥1.5s，否则会丢帧）；层/归属看 `[ctrl] SetActive id=N -> idx=M` 与 `[ctrl] layer … parts:` 清单；HLL 进展看 `python3 tools/offline/hll_hotness.py --todo ../logs/live_<tag>.log` 的输出是否为 0 |
 
 > **卡点必须挂债标签**：§0「最大卡点」里的 `` `[TAG]` `` 必须**逐字存在**于
@@ -241,7 +241,7 @@ Rance10_Port/xsystem4/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex       
 ## 4. 诊断开关（全部默认关，门禁会检查）
 
 <!-- STATS:BEGIN 由 tools/gen-doc-numbers.py 生成，不要手改 -->
-**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **324**（未标注 0）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 140 / 32** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
+**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **324**（未标注 0）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 141 / 32** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
 <!-- STATS:END -->
 
 最常用的：
