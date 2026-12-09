@@ -10,10 +10,10 @@
 
 | | |
 |---|---|
-| **阶段** | **D576 定性：缺名/缺件 = 归档键编码问题。** `afa`/`flat` 的条目名在库里一直是**原始 GBK 字节**（`afa_read_entry` 走 `make_string` 直拷），而 AIN 侧名字早被转成 UTF-8，于是所有非 ASCII 名字（`シス／卡牌／星` 等）系统性查不到、ASCII 名字照常命中 —— 这就是「只有非 ASCII 失败」的真因，不是数据集缺资源。D576 给 AFA 打开路径接 `afa_open_conv(..., conv_archive_name)`（内部 `sjis2utf`，跟随 `--encoding gbk`）；D576b 启动时按文件名规律自动挂载 `CG2~CG5`、`Flat2~Flat3`；D576c 在 `construction.c` 加「GBK 字节→UTF-8 + 半角假名→全角」多候选解析，并把命中的写法写回操作节点（`cg_resolve_name`） |
-| **最大卡点** | **`[BATTLE-FULL-RUN]` `[AP-SPHERE-MISS]` `[SCENE-OVERLAY]` `[TAG-TEXT]`** ① 缺名/缺件已清零：r54–r58 实测 `Invalid CG name` **0 条**（原 141）、`にパーツが見つかりません` **0 条**（原 40+），卡片/按钮/菜单贴图开始正常绘制；② 新的缺件点 `Game/Battle/Ap/BattleApSphere:0`（AP 球活动）在 r58 出现，`GetActivityPartsNumber`=0；③ 画面出现「标题页按钮 + 战斗 HUD」同屏叠加（`第二部/挑战模式/爱丽丝宅邸` 与 `前进/GAMEOVER/战斗开始`），场景切换与清理没走完；④ parts 文本里的 `[r,g,b]` 标签仍原样输出（parts 文本不走 `gfx_render_text`，剥离改动已回退） |
-| **次级卡点** | `[WAITFORCLICK]`（D551 已证「多栈实例错位」是探针假象，`obj==this`），降为观察项；D553 的派发深度上限已从硬编码 4 改成可调（默认 64） |
-| **本轮做过的** | **D576（r49–r58，真桌面真全屏）**：r49 验证 PACT 名字修好后 `にパーツ` 由 40+ → 0；r50/r52 探针证明 `シス／卡牌／星`(id=621)、`シス／数字／幅１６／黄`(id=1900) 等确实在归档里；r54 归一化后 `Invalid CG name` 141 → 0，同时暴露 `build_draw_cut_cg` 断言崩溃；r55 把解析结果写回节点后断言消失、贴图出图；r58 最终二进制 `6dc7071a74196bd5a7a7ffa6762da1f0`：5 回合跑测 `Invalid CG`=0、`にパーツ`=0，但出现 `BattleApSphere:0` 缺件，退出时偶发 `corrupted size vs. prev_size`。推掉的旧线：`activity.c` 的 `_talk` 后缀回退（0 触发、已回退）、`text.c` 的色标剥离（parts 路径无效、已回退） |
+| **阶段** | **D596：第一章真实流程已到 `Game/Battle` 活动装载，但 `StartRound` 尚未开始。** D592 恢复 AFA/Flat 原始 GBK 归档键后，第一章 ADV 的立绘、背景、名牌、对话框已完整出图；D596 在装载 `QuestMapSelectionButton` 前释放 `Game/Adv/NamePlate` / `NamePlateEvent`，解决全屏 `PARTS_RECT_DETECTION` 抢点击的问题，真实流程已能装载 32 个 `Game/Battle` 活动与 `BattleApSphere:0..5`。 |
+| **最大卡点** | **`[SCENE-OVERLAY]` `[BATTLE-FULL-RUN]`**：`desktop42/43` 最终画面仍停在 `ReplayMemoDialog` 的「现在立刻查看 / 过后查看」；`StartRound` = 0，说明当前是活动装载完成、战斗尚未真正开始。`ReplayMemoDialog` 的按钮/关闭时序是下一步唯一阻塞点。 |
+| **次级卡点** | `[AP-SPHERE-MISS]` 的活动实例去重已由 D584 修复，`BattleApSphere:0..5` 已装载；仍待战斗开始后的真实 `ApCost` 查询复验。 |
+| **本轮做过的** | D592：归档键恢复原始 GBK，`没有CG`/`[cgmiss]` 清零；D596：`QuestMapSelectionButton` 前释放旧 `NamePlate` 点击层，`Game/Battle` 活动装载 32 个、`BattleApSphere:0..5` 装载、`malloc/core=0`。真实流程关键坐标链：`646,738` 标题 → `1055,900` 回想 → `1615,579` 地图 → `1760,503` 选关 → `960,540` 战斗开始。 |
 | **判据** | 画面一律用引擎自截图（`XSYS4_SHOT_DIR` + Alt+S，且 alt+s 前空 ≥1.5s，否则会丢帧）；层/归属看 `[ctrl] SetActive id=N -> idx=M` 与 `[ctrl] layer … parts:` 清单；HLL 进展看 `python3 tools/offline/hll_hotness.py --todo ../logs/live_<tag>.log` 的输出是否为 0 |
 
 > **卡点必须挂债标签**：§0「最大卡点」里的 `` `[TAG]` `` 必须**逐字存在**于
@@ -241,7 +241,7 @@ Rance10_Port/xsystem4-sdl3/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex  
 ## 4. 诊断开关（全部默认关，门禁会检查）
 
 <!-- STATS:BEGIN 由 tools/gen-doc-numbers.py 生成，不要手改 -->
-**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **340**（未标注 1）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 160 / 36** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
+**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **340**（未标注 1）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 159 / 36** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
 <!-- STATS:END -->
 
 最常用的：

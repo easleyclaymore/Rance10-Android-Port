@@ -35,11 +35,11 @@
 
 ```
 标题画面
-  → 第一章开场 ADV（连续 37 句，可 Ctrl 快进）
+  → 第一章开场 ADV（连续 37 句，可 Ctrl 快进；D592 后立绘/背景完整）
   → 回想对话「過後查看」→ 选项 → 地图「部队编制」
-  → 第一场战斗：背景 / 双方 HP / Round 1/10 / AP 球 / 技能卡 / 角色卡 / 防御·编成 全部画出来
-  → 点角色卡 → 技能列表展开 → 选技能 → 伤害结算（敌方 HP 9000 → 8303 → 7984 …）
-  ✗ 技能卡「用鼠标点」这一下仍然点不中 —— 命中盒是 1×1，见下方「当前卡点」
+  → Turn 1「开始」→ 任务选择 → QuestMapSelectionButton
+  → Game/Battle 活动装载 32 个：AP 球 / 技能卡 / 角色卡 / 防御·编成
+  ✗ 当前仍停在 ReplayMemoDialog，StartRound 尚未开始；见下方「当前卡点」
 ```
 
 ![第一章 ADV 实机画面](docs/screenshots/ch01-adv.png)
@@ -47,10 +47,9 @@
 > 上图为**未经修图的实机画面**：引擎 `glReadPixels` 直接从 GL 主表面 dump 的 1920×1080 原始帧，缩放到 1280×720。
 > 桌面 x86_64 构建，arm64 APK 尚未交付。
 
-**当前卡点**：战斗里「点技能卡」这一跳。AIN 侧的点击链本身是通的
-（`ActivityButton` → `LargeSkillButton` → collection → `BattleCardButton` → `SceneBattle@OnClickSkill`），
-断在最后一步：`BattleCardButton.m9` 是空委托页（`DG_CALL` 静默跳过），且技能卡的命中矩形被活动加载器
-按 EX 里的「尺寸」字段设成了 `1×1`。用确定性驱动直调 `OnClickSkill` 可证明**其后整条战斗逻辑正常**。
+**当前卡点**：进入 `Game/Battle` 活动后，旧的 `ReplayMemoDialog` 仍覆盖在战斗 UI 上，
+`StartRound` 尚未开始。D596 已解决 `NamePlate` 的全屏点击层抢点击；下一步处理
+`ReplayMemoDialog` 的关闭/释放时序，再进入战斗第一回合。
 
 > 现状 / 阶段 / 卡点的**唯一信息源**是 [`docs/STATUS.md`](docs/STATUS.md)，
 > 未结技术债与已清零索引是 [`docs/TECH_DEBT.md`](docs/TECH_DEBT.md)。
