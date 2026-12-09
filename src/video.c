@@ -442,7 +442,13 @@ static void main_surface_init(int w, int h)
 
 	glGenTextures(1, &main_surface.handle);
 	glBindTexture(GL_TEXTURE_2D, main_surface.handle);
+#ifdef USE_GLES
+	/* Android/GLES: GL_RGB 纹理作为 FBO 颜色附件在部分驱动上不是
+	 * color-renderable，会导致 main_surface FBO incomplete、整帧全黑。 */
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+#else
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, w, h, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+#endif
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 	glBindTexture(GL_TEXTURE_2D, 0);
