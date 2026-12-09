@@ -241,7 +241,7 @@ Rance10_Port/xsystem4-sdl3/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex  
 ## 4. 诊断开关（全部默认关，门禁会检查）
 
 <!-- STATS:BEGIN 由 tools/gen-doc-numbers.py 生成，不要手改 -->
-**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **340**（未标注 1）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 159 / 36** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
+**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **340**（未标注 1）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 160 / 36** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
 <!-- STATS:END -->
 
 最常用的：
@@ -429,3 +429,9 @@ D576 把 AFA/Flat 归档键统一转成 UTF-8，但 AIN 侧大量 CG 名仍是�
 ## D593：第一章从 ADV 推进到 Turn 1 / QuestSelect
 
 `desktop14` 已在 VM 真实桌面全屏确认第一章 ADV 完整出图（希露立绘、战舰背景、名牌、对话框；`没有CG=0`、`[cgmiss]=0`、`malloc/core=0`）。`desktop15/16` 继续用 Ctrl 快进推进到 **Turn 1「开始」**；点击 `960,735` 后进入地图/任务链，`desktop17/18` 已装载 `AdmiralView01/02` 与 `AdvQuestInfo`。当前 `Game/Battle` 仍为 0，下一步定位 `SceneQuestSelect` 的实际选关点击点并进入第一场战斗。
+
+## D596：QuestMapSelectionButton 前释放 NamePlate 旧点击层（第一章战斗入口打通）
+
+真实流程（标题→第一章→ADV→ReplayMemoDialog→QuestMapSelectionButton）中，ADV 的 `Game/Adv/NamePlate:0` 没有及时释放，留下 `900000405/900000406` 两个 1920x1080、`z=1<<30` 的 `PARTS_RECT_DETECTION` 点击接收件；点选关按钮时 `EndInput clicked=900000406`，`QuestMapSelectionButton` 的真实按钮永远收不到点击。
+
+`activity_read()` 在装载 `QuestMapSelectionButton` 前释放所有 `Game/Adv/NamePlate` / `NamePlateEvent` 活动（`[D596]` 日志 `release stale`）。验证 `desktop39`：`QuestMapSelectionButton` 装载、`EndInput` 不再被 900000406 独占、`Game/Battle` = **32**、`BattleApSphere:0..5` 装载、`malloc/core=0`。第一章第一场战斗入口打通。

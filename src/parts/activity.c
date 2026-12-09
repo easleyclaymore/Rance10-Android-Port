@@ -2186,6 +2186,22 @@ bool activity_read(struct string *name, struct string *file)
 		}
 	}
 
+	/* [D596] 进入 QuestMapSelectionButton 时，丢掉 ADV 场景遗留的
+	 * NamePlate/NamePlateEvent：它们的 900000405/406 整屏 RECT_DETECTION
+	 * 会以 z=1<<30 抢走选关按钮的点击（desktop33/34 实证）。 */
+	if (file->text && strstr(file->text, "QuestMapSelectionButton")) {
+		struct activity *a = activity_list;
+		while (a) {
+			struct activity *next = a->next;
+			if (a->name && (strstr(a->name, "Game/Adv/NamePlate") ||
+			                strstr(a->name, "Game/Adv/NamePlateEvent"))) {
+				NOTICE("[act] D596 release stale '%s'", a->name);
+				activity_release_ex(a->name, NULL);
+			}
+			a = next;
+		}
+	}
+
 	int id = -1;
 	/* basename 匹配（见 activity_is_exist_file 注释）：扩展名与路径分隔符
 	 * 差异都由它吸收；实例号歧义由 IsExistActivity 的 ':' 守卫挡住。 */
