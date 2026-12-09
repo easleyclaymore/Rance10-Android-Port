@@ -309,14 +309,8 @@ static struct archive_data *ald_get_by_id(struct asset_manager *_manager, int id
 
 /* [D576] 归档键是原始 GBK/SJIS 字节，必须先转 UTF-8 再进名字索引，
  * 否则任何非 ASCII 名字（シス／カード／…）都查不到。 */
-static struct string *conv_archive_name(const char *src, size_t len)
-{
-	char *u = sjis2utf(src, len);
-	struct string *r = make_string(u, strlen(u));
-	free(u);
-	return r;
-}
-
+/* [D592] 实验：归档键保持原始 GBK 字节，AIN 侧原始名直接命中；
+ * 与 rance10-native D317 的 asset_manager 行为一致。 */
 static bool afa_load_archive(struct asset_manager *_manager, const char *name)
 {
 	struct asset_manager_afa *manager = (struct asset_manager_afa*)_manager;
@@ -327,7 +321,7 @@ static bool afa_load_archive(struct asset_manager *_manager, const char *name)
 	snprintf(path, PATH_MAX, "%s.afa", name);
 
 	int error;
-	struct afa_archive *ar = afa_open_conv(path, MMAP_IF_64BIT, &error, conv_archive_name);
+	struct afa_archive *ar = afa_open(path, MMAP_IF_64BIT, &error);
 	if (!ar) {
 		snprintf(path, PATH_MAX, "%s.AFA", name);
 		ar = afa_open(path, MMAP_IF_64BIT, &error);
@@ -465,7 +459,7 @@ static void afa_init(enum asset_type type, char *file)
 		WARNING("Multiple asset archives for type %s", asset_strtype(type));
 
 	int error;
-	struct afa_archive *ar = afa_open_conv(file, MMAP_IF_64BIT, &error, conv_archive_name);
+	struct afa_archive *ar = afa_open(file, MMAP_IF_64BIT, &error);
 	if (!ar)
 		ERROR("Failed to open AFA file: %s", archive_strerror(error));
 

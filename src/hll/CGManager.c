@@ -35,31 +35,11 @@ static bool CGManager_LoadArchive(struct string *archive_name)
  * 两次都是假就返回 `<base>？？？`。所以「希露只画出头发」这类问题第一件事
  * 不是看渲染，而是看 AIN 到底问了哪些名字、引擎答了什么 —— 一旦 AIN 从来没
  * 问过 `立／希露／基本`，渲染再对也没用。值=1 打全部，值=子串只打含该子串的。 */
-/* [D589] 地图 CG 名的 GBK→UTF-8 窄修复：只在名字含 GBK「地图」
- * 字节序列（B5 D8）时转换，避开 D587 全局 sjis2utf 在 boot 期
- * 触发堆破坏的路径。用于验证 SceneQuestMap 的黑屏是否只是名字问题。 */
-static bool cg_map_gbk(const char *s)
-{
-	if (!s)
-		return false;
-	for (; *s; s++) {
-		if ((unsigned char)s[0] == 0xB5 && (unsigned char)s[1] == 0xD8)
-			return true;
-	}
-	return false;
-}
-
+/* [D592] 归档键为原始 GBK，CG 名不再做转码。 */
 static const char *cg_map_name(const char *s)
 {
-	static char buf[2048];
-	if (!cg_map_gbk(s))
-		return s;
-	char *u = sjis2utf(s, 0);
-	if (!u)
-		return s;
-	snprintf(buf, sizeof(buf), "%s", u);
-	free(u);
-	return buf;
+	/* [D592] 归档键为原始 GBK，不再转 UTF-8。 */
+	return s;
 }
 
 static bool CGManager_IsExist(struct string *cg_name)

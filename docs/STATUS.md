@@ -241,7 +241,7 @@ Rance10_Port/xsystem4-sdl3/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex  
 ## 4. 诊断开关（全部默认关，门禁会检查）
 
 <!-- STATS:BEGIN 由 tools/gen-doc-numbers.py 生成，不要手改 -->
-**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **340**（未标注 1）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 157 / 36** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
+**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **340**（未标注 1）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 158 / 36** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
 <!-- STATS:END -->
 
 最常用的：
@@ -416,3 +416,12 @@ Rance10_Port/xsystem4-sdl3/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex  
 ## D589：地图 CG 的 CGManager 名解析（窄修复）
 
 `CGManager_IsExist/GetInfo` 直接按 AIN 的 GBK 原名查 UTF-8 归档键，地图名 `地图／世界地图基本` / `地图／赫尔曼基本` 等恒为 0，游戏跳过地图绘制并打印 `■没有CG`。`src/hll/CGManager.c` 增加 `cg_map_gbk()/cg_map_name()`：只对原始字节含 GBK「地图」(B5 D8) 的名字做 `sjis2utf` 回退，避免 D587 的全量转码在 boot 期触发堆破坏。验证：`desktop6` 地图相关 `没有CG` 归零、`malloc/core=0`；后续 D590 再把实际 `parts_cg_set()` 装载路径接上后，`desktop8` 世界地图完整出图。
+## D592：归档键恢复原始 GBK（静默缺 CG 的根因）
+
+D576 把 AFA/Flat 归档键统一转成 UTF-8，但 AIN 侧大量 CG 名仍是原始 GBK 字节；`D589/D590` 只在少数路径做了转换，导致 `没有CG [立／？？？]`、`没有CG [背景／？？？]`、`没有CG [シス／ＡＤＶ／壁纸／？？？]` 等静默缺图，角色立绘和 ADV 背景因此不画。D592 把 `asset_manager.c` 的两处 `afa_open_conv(..., conv_archive_name)` 改回 `afa_open`，让归档键与 AIN 原始名直接一致；`CGManager_IsExist` 的 CG 名转码 helper 同步退化为直通。
+
+验收（`desktop13`，VM 真实桌面全屏 1920x1080）：
+- `SceneQuestMap` 装载，`没有CG` **0 条**、`[cgmiss]` **0 条**
+- `Game/Adv/MessageWindow01_talk` + `NamePlate` 正常装载
+- 截图 `shot_001.png` 出现完整 ADV 画面：战舰背景、希露立绘、名牌、对话框
+- `error/malloc/core=0`
