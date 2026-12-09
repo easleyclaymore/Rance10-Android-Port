@@ -24,6 +24,7 @@
 #include "system4/cg.h"
 #include "system4/flat.h"
 #include "system4/string.h"
+#include "system4/utfsjis.h"
 
 #include "asset_manager.h"
 #include "gfx/gfx.h"
@@ -347,6 +348,26 @@ int parts_flat_stop_motion_get_cg_lib(struct parts_flat *f, int sm_lib_idx, int 
 	return frames->lib_indices[frame];
 }
 
+static struct archive_data *flat_find_asset(struct string *filename)
+{
+	if (!filename || !filename->text)
+		return NULL;
+	struct archive_data *dfile = asset_get_by_name(ASSET_FLAT, filename->text, NULL);
+	if (dfile)
+		return dfile;
+	/* [D580] EX 里的 flat 名是 GBK 原始字节，而 asset_manager 打开归档时
+	 * 已用 conv_archive_name() 把条目名转成 UTF-8；直接按 GBK 查必然失败。
+	 * 原先只有 CG 名有 cg_resolve_name 多候选，flat 名一直没有，导致标题
+	 * 的「标题界面\シス／标题／背景」等纯中文名全部装载失败、标题菜单
+	 * 的按钮组被 FadeInButton 保持在 alpha=0。先按原样查（AIN 运行时
+	 * 传入的名字通常已经是 UTF-8），未命中再按配置编码转 UTF-8 重试。 */
+	char *utf8 = sjis2utf(filename->text, strlen(filename->text));
+	if (utf8 && strcmp(utf8, filename->text))
+		dfile = asset_get_by_name(ASSET_FLAT, utf8, NULL);
+	free(utf8);
+	return dfile;
+}
+
 bool parts_flat_load(struct parts *parts, struct parts_flat *f, struct string *filename)
 {
 	if (f->flat) {
@@ -357,7 +378,7 @@ bool parts_flat_load(struct parts *parts, struct parts_flat *f, struct string *f
 	if (!filename)
 		return false;
 
-	struct archive_data *dfile = asset_get_by_name(ASSET_FLAT, filename->text, NULL);
+	struct archive_data *dfile = flat_find_asset(filename);
 	if (!dfile)
 		return false;
 

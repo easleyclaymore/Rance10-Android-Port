@@ -241,7 +241,7 @@ Rance10_Port/xsystem4/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex       
 ## 4. 诊断开关（全部默认关，门禁会检查）
 
 <!-- STATS:BEGIN 由 tools/gen-doc-numbers.py 生成，不要手改 -->
-**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **340**（未标注 1）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 148 / 36** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
+**自动生成数字**（禁止手写；完整口径见 `docs/STATS.md`）：诊断开关 **340**（未标注 1）｜ HLL 源码口径 **3587 / 4652（77.1%）** ｜ 假设台账 / 根因编号 / 未结债 **64 / 157 / 36** ｜ 影响面 / 子模块补丁 **33 / 3** ｜ 默认基线 `smoke_quick`: `acts=35 / err=0 / core=0 / quest_map=0`。
 <!-- STATS:END -->
 
 最常用的：
@@ -377,3 +377,42 @@ Rance10_Port/xsystem4/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex       
 正面：检查点从标题点 `(665,720)` 后，日志新增 `Game/Quest/SceneQuestMap:0`、`QuestMapFrame:0`、`QuestMapHpView:0`、`QuestMapSelectionButton:0`、`Game/QuestSelect/SelectionMover:0` —— 标题 → 主界面逻辑成立；但客户窗口截图仍是标题按钮 + 战斗 HUD，主界面没有自己的绘制层。
 
 实验代码已回退（`src/vm.c`、`src/parts/input.c` 回 `fb0c3ee8` 版本），工作区干净。
+
+## D580：flat 名的 GBK→UTF-8 解析（标题菜单恢复）
+
+`PE_SetPartsFlat` 之前只按 `filename->text` 原样查 `ASSET_FLAT`。EX 里的 flat 名是 GBK 原始字节，而 `asset_manager` 打开归档时已用 `conv_archive_name()` 把条目名转成 UTF-8，导致 `标题界面\シス／标题／背景`、`标题界面\シス／标题／商标／点击前` 等非 ASCII flat 全部装载失败。`SceneTitle@0` 把标题按钮组的 alpha 置 0 后，`SceneTitle@FadeInButton` 依赖的 flat 完成事件永远等不到，标题按钮因此不可见、不可点。
+
+代码：`src/parts/flat.c` 新增 `flat_find_asset()`，先按原名查，未命中再 `sjis2utf` 重查（只影响 flat 资源名）。构建通过。
+
+实测：`XSYS4_FLAT_DBG=1` 下两条标题 flat 变为 `SetPartsFlat ok ... libs=3/6`；默认零开关跑测 `fresh15` 从 `SceneStartScreen → NetworkConfirmation → SceneTitle → SceneQuestMap` 装载成功，`SceneQuestMap`/`QuestMapFrame` 等 6 个活动加载，`malloc/core` 0。日志 `logs/live_flattest.log`、`logs/live_fresh15.log`。
+
+残余：地图 CG `地图／世界地图基本`、`地图／レイヤー／世界地图魔物界雲` 仍被游戏打印 `■没有CG`；`CGManager.IsExist` 直接按 GBK 名查 UTF-8 归档键，后续要做同类编码解析，但直接改 `CGManager`/`asset_manager` 的试验会触发堆破坏，暂不采用。
+
+## D584：活动实例去重误杀（BattleApSphere:0/:1）
+
+`activity_read` 的同名替换逻辑用 `strstr(a->name, file->text)` 找重复。`file->text` 是 `Game/Battle/Ap/BattleApSphere`，而 `a->name` 分别是 `...:0` / `...:1`；加载 `:1` 时会把 `:0` 当成重复释放。实际日志中 `BattleApSphere:0/:1` 连续装载后只剩一个实例，AIN 的 `GetActivityPartsNumber("...:0", "ApCost")` 因此恒 0，报「にパーツが見つかりません」。
+
+代码：`src/parts/activity.c` 增加 `activity_instance_no()`；basename 重复匹配时，如果新旧名字都带实例号且不同，则跳过，不互相释放。备份 `~/backups/activity-instance-20261209/activity.c.bak`。构建通过；`fresh18` 全新开局仍正常到 `SceneQuestMap`（`map=1`、`ERROR=0`、`malloc/core=0`）。战斗内 `BattleApSphere` 的 AP 球复验待下一轮跑测。
+
+## D585：地图剧情事件（ReplayMemoDialog）与战斗检查点尝试
+
+`XSYS4_AUTO_MAP=1 XSYS4_AUTO_MAP_ROUTE=10000:15000`、120 秒自动跑测：`SceneQuestMap` 正常装载，`MessageWindow01_talk` / `NamePlate` / `ReplayMemoDialog` 出现，但未进入 `Game/Battle`；日志末尾出现 `heap.c: heap_double_free: double free of slot 1065 (VM_PAGE)`。这说明当前战斗前阻塞点在地图剧情事件与 `ReplayMemoDialog` 的关闭/推进链路，先修这条，再生成当前版本战斗检查点复验 `BattleApSphere`。日志 `logs/live_battle3.log`。
+
+## D586：TextButton 用户组件的 alpha 点击门
+
+`ReplayMemoDialog` 的「过后查看」按钮是 `ck=0 / alpha≈0` 的 TextButton 用户组件（H043 曾记录），当前 `parts_update_mouse()` 的 `click_eligible` 仍要求 `global.alpha > 0`，会把这类按钮排除在点击捕获之外，地图剧情事件因此可能停在 `ReplayMemoDialog`。
+
+代码：`src/parts/input.c` 对 `uc_object == "TextButton"` 放行 alpha 门（只放行用户组件，不影响其它透明全屏件）；备份 `~/backups/uc-textbutton-20261209/input.c.bak`。构建通过；`fresh21` 全新开局回归正常进入 `SceneQuestMap`（`map=1`、`ERROR=0`、`malloc/core=0`）。`ReplayMemoDialog` 的实际关闭链需下一轮专门跑测。
+## D588：真实桌面跑测默认全屏
+
+`run-headless.sh` 在 `XSYS4_REAL_DISPLAY=1` 且调用方未显式给 `XSYS4_FULLSCREEN` 时，默认导出 `XSYS4_FULLSCREEN=1`：GNOME/mutter 的 `_NET_WORKAREA` 会把窗口压成 1854x1011（SCALE≈0.936），全屏后窗口为 1920x1080、SCALE=1.000000。桌面截图继续使用 `XSYS4_SHOT_DIR` + `engineshot`，不使用 `import`/`x11grab` 抓 GL 窗口。验证：`desktop5` 无显式 FULLSCREEN 时输出 `WIN=1920x1080 VIEW=1920x1080 SCALE=1.000000`。
+## D590：地图 CG 的真实装载路径（SceneQuestMap 画面恢复）
+
+`CGManager.IsExist`/`GetInfo` 已经能解析地图 CG 的 GBK 名，但 `parts.c` 的 `parts_cg_set()` 仍直接调用 `asset_cg_load_by_name(cg_name->text)`，GBK 原始名查不到 UTF-8 归档键，于是 `CGManager.IsExist=1`、`SetPartsCG` 却静默失败，地图仍黑。
+
+代码：`src/parts/parts.c` 的 `parts_cg_set()` 改用 `cg_resolve_name_shared()`（`construction.c` 暴露的同一套 GBK→UTF-8/全角归一化解析）查询后再 `asset_cg_load_by_name`。备份 `~/backups/d590-20261209/parts.c.bak` / `construction.c.bak`。
+
+验收（`desktop8`，VM 真实桌面全屏）：`SceneQuestMap` 全屏截图变为完整世界地图（赫尔曼/利萨斯/魔物界/自由都市/JAPAN 等），3.6MB PNG；`SceneQuestMap` 装载 1 次、`ERROR=0`、`malloc/core=0`。截图 `/tmp/deskshots8/shot_001.png`。
+## D589：地图 CG 的 CGManager 名解析（窄修复）
+
+`CGManager_IsExist/GetInfo` 直接按 AIN 的 GBK 原名查 UTF-8 归档键，地图名 `地图／世界地图基本` / `地图／赫尔曼基本` 等恒为 0，游戏跳过地图绘制并打印 `■没有CG`。`src/hll/CGManager.c` 增加 `cg_map_gbk()/cg_map_name()`：只对原始字节含 GBK「地图」(B5 D8) 的名字做 `sjis2utf` 回退，避免 D587 的全量转码在 boot 期触发堆破坏。验证：`desktop6` 地图相关 `没有CG` 归零、`malloc/core=0`；后续 D590 再把实际 `parts_cg_set()` 装载路径接上后，`desktop8` 世界地图完整出图。

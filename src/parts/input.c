@@ -702,8 +702,13 @@ static void parts_update_mouse(struct parts *parts, Point cur_pos, bool cur_clic
 		return;
 	}
 
+	/* [D586] ReplayMemoDialog 的「过后查看」是 ck=0 / alpha≈0 的
+	 * TextButton 用户组件（H043 已记录）：原版仍要能点，D490 的
+	 * alpha>0 门槛会把它排除，导致地图剧情事件永远关不掉。只对
+	 * TextButton 用户组件放行，避免让其它透明的全屏件重新抢点击。 */
+	bool uc_textbutton = parts->uc_object && !strcmp(parts->uc_object, "TextButton");
 	bool click_eligible = (parts->clickable || !parts->pass_cursor)
-		&& parts->global.alpha > 0;   /* [D490] 淡出件不捕获 */
+		&& (parts->global.alpha > 0 || uc_textbutton);
 	/* [D498] **AIN 挂了回调的部件强制可捕获**。
 	 *
 	 * 语义依据：AIN 用 `AddMouseLClickEvent(partsNo, dg)` 给部件挂点击

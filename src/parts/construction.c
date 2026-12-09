@@ -231,6 +231,14 @@ static const char *cg_resolve_name(const char *name, int *id_out)
 	return hit ? buf : NULL;
 }
 
+/* [D590] `parts.c` 的直接 SetPartsCG 路径也要用同一套 CG 名解析：
+ * 地图 CG 名是 GBK 原始字节，`asset_cg_load_by_name` 直接按 UTF-8
+ * 归档键查会失败，表现为 `CGManager.IsExist=1` 但画面仍黑。 */
+const char *cg_resolve_name_shared(const char *name, int *id_out)
+{
+	return cg_resolve_name(name, id_out);
+}
+
 static struct parts_construction_process *get_cproc(int parts_no, int state)
 {
 	return parts_get_construction_process(parts_get(parts_no), state);

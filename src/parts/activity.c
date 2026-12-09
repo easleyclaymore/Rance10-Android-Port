@@ -2134,6 +2134,16 @@ int activity_part_cg_name_at(struct activity *act, int index, const char **out)
 	return 1;
 }
 
+/* [D584] 活动实例号：`Name:0` / `Name:1`。同名活动的多个实例必须
+ * 共存；旧去重逻辑用 `strstr(a->name, file)` 会把 `:0` 和 `:1` 互相当成
+ * 重复而释放（日志里 BattleApSphere:0/:1 反复装载后只剩一个，AIN 查
+ * `GetActivityPartsNumber(..., "ApCost")` 于是报「にパーツが見つかりません」）。 */
+static int activity_instance_no(const char *name)
+{
+	const char *colon = name ? strrchr(name, ':') : NULL;
+	return colon ? atoi(colon + 1) : -1;
+}
+
 /*
  * 从 PACT 压缩包读一个活动文件并构建部件树。
  * `name` 是 AIN 之后要用的活动名，`file` 是压缩包里的条目名
@@ -2156,11 +2166,17 @@ bool activity_read(struct string *name, struct string *file)
 	{
 		struct activity *dup = find_activity(name->text);
 		if (!dup) {
+			int new_instance = activity_instance_no(name->text);
 			for (struct activity *a = activity_list; a; a = a->next) {
-				if (a->name && file->text && strstr(a->name, file->text)) {
-					dup = a;
-					break;
-				}
+				if (!a->name || !file->text || !strstr(a->name, file->text))
+					continue;
+				/* [D584] 不同实例号不是同一活动，绝不能互相释放。 */
+				int old_instance = activity_instance_no(a->name);
+				if (old_instance >= 0 && new_instance >= 0 &&
+				    old_instance != new_instance)
+					continue;
+				dup = a;
+				break;
 			}
 		}
 		if (dup) {

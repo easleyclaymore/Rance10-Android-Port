@@ -1335,6 +1335,8 @@ bool parts_cg_set_by_index(struct parts *parts, struct parts_cg *cg, int cg_no)
 	return _parts_cg_set(parts, cg, asset_cg_load(cg_no), cg_no, NULL);
 }
 
+extern const char *cg_resolve_name_shared(const char *name, int *id_out);
+
 bool parts_cg_set(struct parts *parts, struct parts_cg *parts_cg, struct string *cg_name)
 {
 	assert(cg_name && *(cg_name->text) != '\0');
@@ -1346,7 +1348,8 @@ bool parts_cg_set(struct parts *parts, struct parts_cg *parts_cg, struct string 
 		no = 0;
 		free(path);
 	} else {
-		cg = asset_cg_load_by_name(cg_name->text, &no);
+		const char *resolved = cg_resolve_name_shared(cg_name->text, &no);
+		cg = asset_cg_load_by_name(resolved ? resolved : cg_name->text, &no);
 	}
 	return _parts_cg_set(parts, parts_cg, cg, no, string_dup(cg_name));
 }

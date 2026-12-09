@@ -135,6 +135,8 @@ DISPLAY=:1 RANCE10_LIVE_ALLOW_DESKTOP=1 XSYS4_REAL_DISPLAY=1 \
 13.5 与 99.7 差 7 倍，混着比会得出完全不同的结论。
 
 > **2026-11-16 用户明确要求：跑测不要占用他的显示器。**
+>
+> **2026-12-09 用户口头授权：后续跑测可直接占用真实桌面（DISPLAY=:0），但必须带 `XSYS4_FULLSCREEN=1`；截图必须用 `XSYS4_SHOT_DIR` + `engineshot`，不要用 `import`/`x11grab` 抓 GL 窗口。**
 > `XSYS4_REAL_DISPLAY=1` 从此是**禁用状态**，只在用户当次口头授权时才能开。
 > 默认一律走 Xvfb（`:90+`，隔离、不弹窗、不动真实鼠标）。
 > 代价是 llvmpipe 13.5fps；需要性能数据时向用户申请，不要自己决定。

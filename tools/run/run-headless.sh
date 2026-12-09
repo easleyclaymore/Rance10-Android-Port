@@ -44,6 +44,12 @@ _REAL_DISPLAY="${DISPLAY:-}"
 _REAL_XAUTH="${XAUTHORITY:-}"
 unset DISPLAY WAYLAND_DISPLAY XAUTHORITY
 
+# [D588] 真实桌面默认必须真全屏：否则 mutter/GNOME 会按 _NET_WORKAREA
+# 压成 1854x1011 / 0.936，游戏画面和点击坐标都偏。无头 Xvfb 不受影响。
+if [ "${XSYS4_REAL_DISPLAY:-0}" = "1" ] && [ -z "${XSYS4_FULLSCREEN:-}" ]; then
+    export XSYS4_FULLSCREEN=1
+fi
+
 # 从 :90 起找空闲 display，避开 :0/:1 等真实会话以及别人的 Xvfb
 # [D219] 两个跑测并行启动时，光靠 -e 检查会让它们同时选中同一个 display
 # （实测两个进程都抢到 :90，后者把前者的 X server 打断：

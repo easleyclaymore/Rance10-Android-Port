@@ -35,11 +35,38 @@ static bool CGManager_LoadArchive(struct string *archive_name)
  * 两次都是假就返回 `<base>？？？`。所以「希露只画出头发」这类问题第一件事
  * 不是看渲染，而是看 AIN 到底问了哪些名字、引擎答了什么 —— 一旦 AIN 从来没
  * 问过 `立／希露／基本`，渲染再对也没用。值=1 打全部，值=子串只打含该子串的。 */
+/* [D589] 地图 CG 名的 GBK→UTF-8 窄修复：只在名字含 GBK「地图」
+ * 字节序列（B5 D8）时转换，避开 D587 全局 sjis2utf 在 boot 期
+ * 触发堆破坏的路径。用于验证 SceneQuestMap 的黑屏是否只是名字问题。 */
+static bool cg_map_gbk(const char *s)
+{
+	if (!s)
+		return false;
+	for (; *s; s++) {
+		if ((unsigned char)s[0] == 0xB5 && (unsigned char)s[1] == 0xD8)
+			return true;
+	}
+	return false;
+}
+
+static const char *cg_map_name(const char *s)
+{
+	static char buf[2048];
+	if (!cg_map_gbk(s))
+		return s;
+	char *u = sjis2utf(s, 0);
+	if (!u)
+		return s;
+	snprintf(buf, sizeof(buf), "%s", u);
+	free(u);
+	return buf;
+}
+
 static bool CGManager_IsExist(struct string *cg_name)
 {
 	if (!cg_name)
 		return false;
-	bool r = asset_exists_by_name(ASSET_CG, cg_name->text, NULL);
+	bool r = asset_exists_by_name(ASSET_CG, cg_map_name(cg_name->text), NULL);
 
 	/* [D292] 两个探针分开计数，别互相吃名额。
 	 *
@@ -91,7 +118,7 @@ static bool CGManager_IsExist(struct string *cg_name)
 static bool CGManager_GetInfo(struct string *cg_name, int *width, int *height, int *bpp, bool *exist_pixel, bool *exist_alpha)
 {
 	struct cg_metrics metrics;
-	if (!cg_name || !asset_cg_get_metrics_by_name(cg_name->text, &metrics))
+	if (!cg_name || !asset_cg_get_metrics_by_name(cg_map_name(cg_name->text), &metrics))
 		return false;
 	*width = metrics.w;
 	*height = metrics.h;
@@ -112,7 +139,7 @@ static void CGManager_GetSize(struct string *cg_name, int *width, int *height)
 	struct cg_metrics metrics;
 	*width = 0;
 	*height = 0;
-	if (!cg_name || !asset_cg_get_metrics_by_name(cg_name->text, &metrics))
+	if (!cg_name || !asset_cg_get_metrics_by_name(cg_map_name(cg_name->text), &metrics))
 		return;
 	*width = metrics.w;
 	*height = metrics.h;
@@ -121,7 +148,7 @@ static void CGManager_GetSize(struct string *cg_name, int *width, int *height)
 static int CGManager_GetWidth(struct string *cg_name)
 {
 	struct cg_metrics metrics;
-	if (!cg_name || !asset_cg_get_metrics_by_name(cg_name->text, &metrics))
+	if (!cg_name || !asset_cg_get_metrics_by_name(cg_map_name(cg_name->text), &metrics))
 		return 0;
 	return metrics.w;
 }
@@ -129,7 +156,7 @@ static int CGManager_GetWidth(struct string *cg_name)
 static int CGManager_GetHeight(struct string *cg_name)
 {
 	struct cg_metrics metrics;
-	if (!cg_name || !asset_cg_get_metrics_by_name(cg_name->text, &metrics))
+	if (!cg_name || !asset_cg_get_metrics_by_name(cg_map_name(cg_name->text), &metrics))
 		return 0;
 	return metrics.h;
 }
