@@ -1,17 +1,19 @@
 # SDL3 旧名兼容层迁移计划
 
-当前 `meson.build` 仍默认打开 `-DSDL_ENABLE_OLD_NAMES`，用于把 SDL2 旧 API
-名（`SDL_CreateWindow`、`SDL_Render*`、`SDL_Event` 等）先映射到 SDL3。
-这条兼容层只作为迁移脚手架，**不作为长期 API**；最终目标是全部改成标准
-SDL3 名称并在默认构建中关闭它。
+`meson.build` 默认已使用标准 SDL3 名称；`sdl_old_names=true` 只作为 A/B 回退开关，
+可临时重新打开 SDL2 旧名兼容层（`-DSDL_ENABLE_OLD_NAMES`）。兼容层只作为
+迁移脚手架，**不作为长期 API**；标准路径是默认路径。
 
 ## 开关
 
 ```sh
-# 默认：兼容模式，保证现有功能和 Release 构建
-meson setup build -Dsdl_old_names=true
+# 默认：标准 SDL3 名称
+meson setup build
 
-# 迁移验证：关闭旧名，暴露所有需要改名的调用
+# 回退/对照：重新打开旧名兼容层
+meson setup build-sdl3-oldnames -Dsdl_old_names=true
+
+# 迁移验证：显式关闭旧名（与默认相同）
 meson setup build-sdl3-migrate -Dsdl_old_names=false
 ninja -C build-sdl3-migrate
 ```
@@ -65,8 +67,8 @@ tools/run/run-headless.sh mig-battle 200 /tmp/mig-battle.png
 
 - 每批独立提交，提交信息写 `sdl3-migrate(batch N): ...`
 - 不混入游戏语义/渲染修复
-- 默认值 `sdl_old_names=true` 直到第 5 批全部通过
-- 第 5 批通过后，才把默认值改为 `false`，并在 Release Notes 标注
+- 默认值已改为 `sdl_old_names=false`；`true` 只作为 A/B 回退
+- 迁移完成记录和回归矩阵已写入本文「当前状态」
 - 若某批需要临时兼容旧名，必须在代码旁写明理由和删除条件，不能静默保留
 
 ## 当前状态（2026-12-09）
