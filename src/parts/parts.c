@@ -932,7 +932,7 @@ static void parts_common_recalculate_hitbox(struct parts *parts, struct parts_co
 		common->origin_offset = calculate_offset(parts->origin_mode,
 				common->surface_area.w, common->surface_area.h);
 		Rectangle r = { 0, 0, common->w, common->h };
-		SDL_IntersectRect(&r, &common->surface_area, &common->hitbox);
+		SDL_GetRectIntersection(&r, &common->surface_area, &common->hitbox);
 		common->origin_offset.x -= common->surface_area.x;
 		common->origin_offset.y -= common->surface_area.y;
 		common->hitbox.x += parts->local.pos.x + common->origin_offset.x;

@@ -268,7 +268,7 @@ static enum sact_keycode sdl_keytable[] = {
 
 static enum sact_keycode sdl_to_sact_key(SDL_Scancode scancode, SDL_Keymod modifiers)
 {
-	if (!(modifiers & KMOD_NUM)) {
+	if (!(modifiers & SDL_KMOD_NUM)) {
 		switch (scancode) {
 		case SDL_SCANCODE_KP_0:      return VK_INSERT;
 		case SDL_SCANCODE_KP_1:      return VK_END;
@@ -293,7 +293,7 @@ bool mouse_focus = true;
 bool keyboard_focus = true;
 
 #define MAX_CONTROLLERS 4
-static SDL_GameController *controllers[MAX_CONTROLLERS];
+static SDL_Gamepad *controllers[MAX_CONTROLLERS];
 
 #ifdef __ANDROID__
 struct deferred_keyevent {
@@ -512,7 +512,7 @@ struct joyaxis {
 
 struct joyaxis joyaxis_state[2] = { 0 };
 
-bool joybutton_state[SDL_CONTROLLER_BUTTON_MAX];
+bool joybutton_state[SDL_GAMEPAD_BUTTON_COUNT];
 
 static unsigned long joy_time(void)
 {
@@ -549,35 +549,35 @@ bool joy_key_is_down(uint8_t code)
 	case 4: // Down Arrow
 		return joy_check_axis(&joyaxis_state[JOYAXIS_Y], JOYAXIS_DIR_RIGHT_DOWN);
 	case 5: // Esc
-		return joybutton_state[SDL_CONTROLLER_BUTTON_A];
+		return joybutton_state[SDL_GAMEPAD_BUTTON_SOUTH];
 	case 6: // Enter
-		return joybutton_state[SDL_CONTROLLER_BUTTON_B];
+		return joybutton_state[SDL_GAMEPAD_BUTTON_EAST];
 	case 7: // Space
-		return joybutton_state[SDL_CONTROLLER_BUTTON_X];
+		return joybutton_state[SDL_GAMEPAD_BUTTON_WEST];
 	case 8: // Ctrl
-		return joybutton_state[SDL_CONTROLLER_BUTTON_Y];
+		return joybutton_state[SDL_GAMEPAD_BUTTON_NORTH];
 	case 9: // a
-		return joybutton_state[SDL_CONTROLLER_BUTTON_LEFTSHOULDER];
+		return joybutton_state[SDL_GAMEPAD_BUTTON_LEFT_SHOULDER];
 	case 10: // z
-		return joybutton_state[SDL_CONTROLLER_BUTTON_RIGHTSHOULDER];
+		return joybutton_state[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER];
 	case 11: // Page Up
-		return joybutton_state[SDL_CONTROLLER_BUTTON_BACK];
+		return joybutton_state[SDL_GAMEPAD_BUTTON_BACK];
 	case 12: // Page Down
-		return joybutton_state[SDL_CONTROLLER_BUTTON_START];
+		return joybutton_state[SDL_GAMEPAD_BUTTON_START];
 	case 13:
-		return joybutton_state[SDL_CONTROLLER_BUTTON_GUIDE];
+		return joybutton_state[SDL_GAMEPAD_BUTTON_GUIDE];
 	case 14:
-		return joybutton_state[SDL_CONTROLLER_BUTTON_LEFTSTICK];
+		return joybutton_state[SDL_GAMEPAD_BUTTON_LEFT_STICK];
 	case 15:
-		return joybutton_state[SDL_CONTROLLER_BUTTON_RIGHTSTICK];
+		return joybutton_state[SDL_GAMEPAD_BUTTON_RIGHT_STICK];
 	case 16:
-		return joybutton_state[SDL_CONTROLLER_BUTTON_DPAD_LEFT];
+		return joybutton_state[SDL_GAMEPAD_BUTTON_DPAD_LEFT];
 	case 17:
-		return joybutton_state[SDL_CONTROLLER_BUTTON_DPAD_RIGHT];
+		return joybutton_state[SDL_GAMEPAD_BUTTON_DPAD_RIGHT];
 	case 18:
-		return joybutton_state[SDL_CONTROLLER_BUTTON_DPAD_UP];
+		return joybutton_state[SDL_GAMEPAD_BUTTON_DPAD_UP];
 	case 19:
-		return joybutton_state[SDL_CONTROLLER_BUTTON_DPAD_DOWN];
+		return joybutton_state[SDL_GAMEPAD_BUTTON_DPAD_DOWN];
 	default:
 		return false;
 	}
@@ -620,12 +620,12 @@ static float joy_calc_trigger(int left, int right)
 
 bool joy_get_stick_status(int controller, int type, float *deg, float *pow)
 {
-	SDL_GameController *ctrl = controllers[controller];
+	SDL_Gamepad *ctrl = controllers[controller];
 	if (!ctrl)
 		goto invalid;
 	if (type == 0) {
-		int x = SDL_GameControllerGetAxis(ctrl, SDL_CONTROLLER_AXIS_LEFTX);
-		int y = SDL_GameControllerGetAxis(ctrl, SDL_CONTROLLER_AXIS_LEFTY);
+		int x = SDL_GetGamepadAxis(ctrl, SDL_GAMEPAD_AXIS_LEFTX);
+		int y = SDL_GetGamepadAxis(ctrl, SDL_GAMEPAD_AXIS_LEFTY);
 		if (abs(x) < JOYAXIS_DEADZONE && abs(y) < JOYAXIS_DEADZONE) {
 			*pow = 0.0f;
 			*deg = 0.0f;
@@ -636,8 +636,8 @@ bool joy_get_stick_status(int controller, int type, float *deg, float *pow)
 		return true;
 	}
 	if (type == 1) {
-		int left = SDL_GameControllerGetAxis(ctrl, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
-		int right = SDL_GameControllerGetAxis(ctrl, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+		int left = SDL_GetGamepadAxis(ctrl, SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+		int right = SDL_GetGamepadAxis(ctrl, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
 		*pow = 1.0f;
 		*deg = joy_calc_trigger(left, right);
 		return true;
@@ -663,7 +663,7 @@ static void joyaxis_clear_flag(struct joyaxis *joy)
 
 void joy_clear_flag(void)
 {
-	for (int i = 0; i < SDL_CONTROLLER_BUTTON_MAX; i++) {
+	for (int i = 0; i < SDL_GAMEPAD_BUTTON_COUNT; i++) {
 		joybutton_state[i] = false;
 	}
 	joyaxis_clear_flag(&joyaxis_state[JOYAXIS_X]);
@@ -688,13 +688,13 @@ static void joyaxis_update(enum joyaxis_axis axis, int value)
 	}
 }
 
-static void controller_axis_event(SDL_ControllerAxisEvent *e)
+static void controller_axis_event(SDL_GamepadAxisEvent *e)
 {
 	switch (e->axis) {
-	case SDL_CONTROLLER_AXIS_LEFTX:
+	case SDL_GAMEPAD_AXIS_LEFTX:
 		joyaxis_update(JOYAXIS_X, e->value);
 		break;
-	case SDL_CONTROLLER_AXIS_LEFTY:
+	case SDL_GAMEPAD_AXIS_LEFTY:
 		joyaxis_update(JOYAXIS_Y, e->value);
 		break;
 	default:
@@ -702,7 +702,7 @@ static void controller_axis_event(SDL_ControllerAxisEvent *e)
 	}
 }
 
-static void controller_button_event(SDL_ControllerButtonEvent *e)
+static void controller_button_event(SDL_GamepadButtonEvent *e)
 {
 	joybutton_state[e->button] = e->down;
 }
@@ -758,14 +758,14 @@ static void fire_deferred_events(void)
 	while (!STAILQ_EMPTY(&deferred_keyevent_queue) && now >= last_keyevent_timestamp + DEFERRED_KEY_DELAY) {
 		struct deferred_keyevent *ev = STAILQ_FIRST(&deferred_keyevent_queue);
 		switch (ev->e.type) {
-		case SDL_TEXTINPUT:
+		case SDL_EVENT_TEXT_INPUT:
 			if (input_handler)
 				input_handler(ev->e.text.text);
 			break;
-		case SDL_KEYDOWN:
-		case SDL_KEYUP:
+		case SDL_EVENT_KEY_DOWN:
+		case SDL_EVENT_KEY_UP:
 			last_keyevent_timestamp = now;
-			key_event(&ev->e.key, ev->e.type == SDL_KEYDOWN);
+			key_event(&ev->e.key, ev->e.type == SDL_EVENT_KEY_DOWN);
 			break;
 		}
 		STAILQ_REMOVE_HEAD(&deferred_keyevent_queue, entry);
@@ -789,22 +789,22 @@ static void handle_window_event(SDL_Event *e)
 		       mouse_focus, keyboard_focus);
 	}
 	switch (e->window.type) {
-	case SDL_WINDOWEVENT_EXPOSED:
+	case SDL_EVENT_WINDOW_EXPOSED:
 		gfx_swap();
 		break;
-	case SDL_WINDOWEVENT_ENTER:
+	case SDL_EVENT_WINDOW_MOUSE_ENTER:
 		mouse_focus = true;
 		break;
-	case SDL_WINDOWEVENT_LEAVE:
+	case SDL_EVENT_WINDOW_MOUSE_LEAVE:
 		mouse_focus = false;
 		break;
-	case SDL_WINDOWEVENT_FOCUS_GAINED:
+	case SDL_EVENT_WINDOW_FOCUS_GAINED:
 		keyboard_focus = true;
 		break;
-	case SDL_WINDOWEVENT_FOCUS_LOST:
+	case SDL_EVENT_WINDOW_FOCUS_LOST:
 		keyboard_focus = false;
 		break;
-	case SDL_WINDOWEVENT_SIZE_CHANGED:
+	case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
 		gfx_update_screen_scale();
 		gfx_swap();
 		break;
@@ -816,11 +816,11 @@ void handle_window_events(void)
 	SDL_Event e;
 	while (SDL_PollEvent(&e)) {
 		switch (e.type) {
-		case SDL_QUIT:
+		case SDL_EVENT_QUIT:
 			vm_exit(0);
 			break;
 		/* [D329] SDL3 里窗口事件是一个**区间**（SDL_EVENT_WINDOW_FIRST..LAST），
-		 * 不再是单个 SDL_WINDOWEVENT 值；GCC/Clang 的 case 区间语法最贴近原意。 */
+		 * 不再是单个 SDL_WINDOWEVENT_deprecated_use_SDL_EVENT_WINDOW_NAME 值；GCC/Clang 的 case 区间语法最贴近原意。 */
 		case SDL_EVENT_WINDOW_FIRST ... SDL_EVENT_WINDOW_LAST:
 			handle_window_event(&e);
 			break;
@@ -836,47 +836,47 @@ void handle_events(void)
 	SDL_Event e;
 	while (SDL_PollEvent(&e)) {
 		switch (e.type) {
-		case SDL_QUIT:
+		case SDL_EVENT_QUIT:
 			vm_exit(0);
 			break;
 		/* [D329] SDL3 里窗口事件是一个**区间**（SDL_EVENT_WINDOW_FIRST..LAST），
-		 * 不再是单个 SDL_WINDOWEVENT 值；GCC/Clang 的 case 区间语法最贴近原意。 */
+		 * 不再是单个 SDL_WINDOWEVENT_deprecated_use_SDL_EVENT_WINDOW_NAME 值；GCC/Clang 的 case 区间语法最贴近原意。 */
 		case SDL_EVENT_WINDOW_FIRST ... SDL_EVENT_WINDOW_LAST:
 			handle_window_event(&e);
 			break;
-		case SDL_APP_DIDENTERFOREGROUND:
+		case SDL_EVENT_DID_ENTER_FOREGROUND:
 			gfx_swap();
 			break;
-		case SDL_KEYDOWN:
+		case SDL_EVENT_KEY_DOWN:
 			if (e.key.scancode == SDL_SCANCODE_F9) {
 				vm_stack_trace();
 			} else if (e.key.scancode == SDL_SCANCODE_F11) {
 				gfx_toggle_fullscreen();
 			} else if (e.key.scancode == SDL_SCANCODE_S) {
-				if (e.key.mod & (KMOD_LALT | KMOD_RALT)) {
+				if (e.key.mod & (SDL_KMOD_LALT | SDL_KMOD_RALT)) {
 					screenshot_save();
 				}
 			}
 			// fallthrough
-		case SDL_KEYUP:
+		case SDL_EVENT_KEY_UP:
 #ifdef __ANDROID__
 			if (input_handler && e.key.timestamp < last_keyevent_timestamp + DEFERRED_KEY_DELAY) {
 				// 虚拟键盘的输入是一串连续的
-				// SDL_KEYDOWN / SDL_KEYUP 事件。为了让游戏有机会
+				// SDL_EVENT_KEY_DOWN / SDL_EVENT_KEY_UP 事件。为了让游戏有机会
 				// 看到上一个按键事件，这里把事件延后。
 				struct deferred_keyevent *ev = xmalloc(sizeof(struct deferred_keyevent));
 				ev->e = e;
 				STAILQ_INSERT_TAIL(&deferred_keyevent_queue, ev, entry);
 			} else {
 				last_keyevent_timestamp = e.key.timestamp;
-				key_event(&e.key, e.type == SDL_KEYDOWN);
+				key_event(&e.key, e.type == SDL_EVENT_KEY_DOWN);
 			}
 #else
-			key_event(&e.key, e.type == SDL_KEYDOWN);
+			key_event(&e.key, e.type == SDL_EVENT_KEY_DOWN);
 #endif
 			break;
-		case SDL_MOUSEBUTTONUP:
-		case SDL_MOUSEBUTTONDOWN:
+		case SDL_EVENT_MOUSE_BUTTON_UP:
+		case SDL_EVENT_MOUSE_BUTTON_DOWN:
 			if (e.button.which == SDL_TOUCH_MOUSEID) {
 				if (deferred_synthetic_mouse_event.timestamp)
 					synthetic_mouse_event(&deferred_synthetic_mouse_event);
@@ -885,10 +885,10 @@ void handle_events(void)
 				mouse_event(&e.button);
 			}
 			break;
-		case SDL_MOUSEWHEEL:
+		case SDL_EVENT_MOUSE_WHEEL:
 			wheel_dir = e.wheel.y;
 			break;
-		case SDL_FINGERDOWN:
+		case SDL_EVENT_FINGER_DOWN:
 			/* [D329] SDL3 删除了 SDL_GetNumTouchFingers，改为
 			 * `SDL_GetTouchFingers(id, &count)` 一次取回整张表。 */
 			int nfingers = 0;
@@ -912,14 +912,14 @@ void handle_events(void)
 				.h = 0.02
 			};
 			break;
-		case SDL_FINGERMOTION:
-			if (SDL_PointInFRect(&(SDL_FPoint){ e.tfinger.x, e.tfinger.y }, &long_touch_finger_rect))
+		case SDL_EVENT_FINGER_MOTION:
+			if (SDL_PointInRectFloat(&(SDL_FPoint){ e.tfinger.x, e.tfinger.y }, &long_touch_finger_rect))
 				break;
 			// 只有在 Ctrl 模拟还没开始时才取消定时器。
 			if (!key_state[VK_CONTROL])
 				long_touch_start_timestamp = 0;
 			break;
-		case SDL_FINGERUP:
+		case SDL_EVENT_FINGER_UP:
 			long_touch_start_timestamp = 0;
 			key_state[VK_CONTROL] = false;
 			break;
@@ -928,18 +928,18 @@ void handle_events(void)
 		 * 这里暂时去掉这条分支：影响面只有「Android 上两指滑动滚列表」，
 		 * 页面上还有滚轮与拖动可用。要补回来需要按 SDL_EVENT_PINCH_UPDATE
 		 * 的 scale 变化重新设计灵敏度常量（见 docs/RENDER-BACKEND.md 待办）。 */
-		case SDL_CONTROLLERDEVICEADDED:
+		case SDL_EVENT_GAMEPAD_ADDED:
 			if (e.gdevice.which < MAX_CONTROLLERS)
 				controllers[e.gdevice.which] = SDL_OpenGamepad(e.gdevice.which);
 			break;
-		case SDL_CONTROLLERAXISMOTION:
+		case SDL_EVENT_GAMEPAD_AXIS_MOTION:
 			controller_axis_event(&e.gaxis);
 			break;
-		case SDL_CONTROLLERBUTTONUP:
-		case SDL_CONTROLLERBUTTONDOWN:
+		case SDL_EVENT_GAMEPAD_BUTTON_UP:
+		case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
 			controller_button_event(&e.gbutton);
 			break;
-		case SDL_TEXTINPUT:
+		case SDL_EVENT_TEXT_INPUT:
 			if (!input_handler) {
 				break;
 #ifdef __ANDROID__
@@ -953,7 +953,7 @@ void handle_events(void)
 				input_handler(e.text.text);
 			}
 			break;
-		case SDL_TEXTEDITING:
+		case SDL_EVENT_TEXT_EDITING:
 			if (editing_handler)
 				editing_handler(e.edit.text, e.edit.start, e.edit.length);
 			break;

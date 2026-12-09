@@ -44,7 +44,7 @@ struct decoder {
 struct movie_context {
 	AVFormatContext *format_ctx;
 	bool format_eof;
-	SDL_mutex *format_mutex;  // also protects video.queue and audio.queue
+	SDL_Mutex *format_mutex;  // also protects video.queue and audio.queue
 
 	struct decoder video;
 	struct decoder audio;
@@ -65,7 +65,7 @@ struct movie_context {
 	// （也就是让视频跟着音频走）。
 	double stream_time;  // in seconds
 	uint32_t wall_time_ms;
-	SDL_mutex *timer_mutex;
+	SDL_Mutex *timer_mutex;
 };
 
 static void free_decoder(struct decoder *dec)

@@ -206,7 +206,7 @@ static bool gfx_initialized = false;
 static void init_window_size(void)
 {
 #ifndef __ANDROID__
-	int display_id = SDL_GetWindowDisplayIndex(sdl.window);
+	int display_id = SDL_GetDisplayForWindow(sdl.window);
 	if (display_id < 0)
 		return;
 
@@ -239,7 +239,7 @@ int gfx_init(void)
 
 	uint32_t flags = SDL_INIT_VIDEO | SDL_INIT_AUDIO;
 	if (config.joypad)
-		flags |= SDL_INIT_GAMECONTROLLER;
+		flags |= SDL_INIT_GAMEPAD;
 	if (SDL_Init(flags) < 0)
 		ERROR("SDL_Init failed: %s", SDL_GetError());
 
@@ -263,11 +263,11 @@ int gfx_init(void)
 #endif
 	}
 
-	/* [D329] SDL3 没有 SDL_AllocFormat：格式描述由 SDL 全局持有，
+	/* [D329] SDL3 没有 SDL_GetPixelFormatDetails：格式描述由 SDL 全局持有，
 	 * 用 SDL_GetPixelFormatDetails 取只读指针，且**不得释放**。 */
 	sdl.format = SDL_GetPixelFormatDetails(SDL_PIXELFORMAT_RGBA32);
 	/* [D329] SDL3 的 SDL_CreateWindow 去掉了 x/y（6 参 -> 4 参），
-	 * 也没有 SDL_WINDOW_SHOWN（建出来就是可见的）。 */
+	 * 也没有 SDL_WINDOW_SHOWN_deprecated_windows_are_shown_by_default（建出来就是可见的）。 */
 	/* [D517k] Vulkan 探测：**先建一个隐藏窗口试出来**，拿不到 SDL_GPU
 	 * 的 vulkan 设备就回退 GL。不能先建 VULKAN 窗口再失败——SDL 窗口
 	 * 只能属于一个图形 API，回退必须重建。
@@ -497,7 +497,7 @@ static void window_fill_display(bool on)
 
 bool gfx_set_fullscreen(bool enable)
 {
-	/* [D329] SDL3 删除了 SDL_WINDOW_FULLSCREEN_DESKTOP：SDL_WINDOW_FULLSCREEN
+	/* [D329] SDL3 删除了 SDL_WINDOW_FULLSCREEN_DESKTOP_deprecated_use_SDL_SetWindowFullscreen_with_bool：SDL_WINDOW_FULLSCREEN
 	 * 在 SDL3 里就是「桌面全屏」（不再改显示模式）。 */
 	if (SDL_SetWindowFullscreen(sdl.window,
 				    enable ? SDL_WINDOW_FULLSCREEN : 0) < 0)
@@ -661,7 +661,7 @@ static void gfx_update_frame_rate_counter(void)
 	static int frame_count;
 
 	frame_count++;
-	uint64_t current_time = SDL_GetTicks64();
+	uint64_t current_time = SDL_GetTicks();
 	if (current_time > timestamp + 1000) {
 		frame_rate = frame_count * 1000.f / (current_time - timestamp);
 		timestamp = current_time;

@@ -68,3 +68,11 @@ tools/run/run-headless.sh mig-battle 200 /tmp/mig-battle.png
 - 默认值 `sdl_old_names=true` 直到第 5 批全部通过
 - 第 5 批通过后，才把默认值改为 `false`，并在 Release Notes 标注
 - 若某批需要临时兼容旧名，必须在代码旁写明理由和删除条件，不能静默保留
+
+## 当前状态（2026-12-09）
+
+- `sdl_old_names=false` 已能完整构建（`meson setup /tmp/sdl3-mig-off -Dsdl_old_names=false` + `ninja`）
+- 已完成标准名替换的文件：`src/input.c`、`src/video.c`、`src/movie_ffmpeg.c`、
+  `src/parts/parts.c`、`src/hll/vmAnime.c`、`src/hll/vmSprite.c`、`src/hll/vmTimer.c`
+- 回归：`migoff` 标题→`SceneQuestMap` 通过，`SceneQuestMap=1`、`ERROR=0`、`malloc/core=0`
+- `meson_options.txt` 默认已改为 `false`；`sdl_old_names=true` 仍保留为 A/B 回退开关
