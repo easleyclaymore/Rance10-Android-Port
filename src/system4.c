@@ -1145,5 +1145,12 @@ int main(int argc, char *argv[])
 		set_msgskip_delay(ain, config.msgskip_delay);
 	asset_manager_init();
 	dbg_init(debug_info_path);
-	sys_exit(vm_execute_ain(ain));
+#ifdef __ANDROID__
+	NOTICE("[android] vm_execute_ain begin");
+#endif
+	int android_rc = vm_execute_ain(ain);
+#ifdef __ANDROID__
+	NOTICE("[android] vm_execute_ain end rc=%d", android_rc);
+#endif
+	sys_exit(android_rc);
 }
