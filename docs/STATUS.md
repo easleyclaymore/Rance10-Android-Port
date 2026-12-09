@@ -328,6 +328,7 @@ Rance10_Port/xsystem4-sdl3/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex  
 | ② 工作流 | `docs/HLL-L3.md` | 第一章 121 个 HLL 的 L2/L3 达标计划（8 批）+ 逐函数台账（台账块脚本生成） | 做 HLL 实现前 |
 | ③ 知识 | `docs/SDK.md` | 工具链入口：`xsys4` 命令、动作序列、跑测配方、日志前缀 | 动手之前 |
 | ③ 知识 | `docs/RENDER-BACKEND.md` | 渲染后端决策记录：SDL3 / Vulkan / SDL_GPU / GLES3 的可行性与成本 | 想动图形层之前 |
+| ③ 知识 | `docs/SDL3-MIGRATION.md` | SDL3 旧名兼容层迁移计划：`sdl_old_names` 开关、分批关闭顺序、每批回归矩阵与合并规则 | 做 SDL3 API 迁移时 |
 | ③ 知识 | `docs/3D-SEMANTICS.md` | 3D 设置的语义规格：`CAS3DSetting` 17 项 Get/Set 函数号、`3DConfig.vsf` 格式、渲染层对象（`CAS3DStage`/`CSealEngine`/`CParts3DLayerManager`）、HLL 面仅 7 个。**设置「改→存→读回」已验证可用**，缺的只有预览渲染 | 碰 3D 设置 / 做 3D 预览之前 |
 | ③ 知识 | `docs/OFFLINE.md` | 离线工具参数/模式 + HLL 全量普查方法 | 用离线工具时 |
 | ③ 知识 | `docs/GUIDE/` | 深层方法论与契约，对外成书。**定位是「判据与陷阱」，不是状态**：它只在**修订记录**里引用 D 号（说明"这一版补了哪条判据"），正文不写当前进度/卡点。读它要判据，读 `STATUS.md` 要现状 —— 两者不要互相替代 | 要判据 / 方法论时 |

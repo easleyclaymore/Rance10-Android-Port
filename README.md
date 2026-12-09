@@ -238,6 +238,7 @@ python3 tools/gen-doc-numbers.py --check
 | 离线工具（反汇编 / 资源解包 / HLL 普查） | [`docs/OFFLINE.md`](docs/OFFLINE.md) |
 | 移植方法论（对外成书） | [`docs/GUIDE/`](docs/GUIDE/) |
 | 渲染后端决策（SDL2→SDL3 已落地） | [`docs/RENDER-BACKEND.md`](docs/RENDER-BACKEND.md) |
+| SDL3 旧名兼容层迁移计划 | [`docs/SDL3-MIGRATION.md`](docs/SDL3-MIGRATION.md) |
 | 诊断开关总表 / 项目数字（脚本生成，勿手改） | `docs/SWITCHES.md` / `docs/STATS.md` |
 | `tools/` 目录分层 | [`tools/MAP.md`](tools/MAP.md) |
 

@@ -2,8 +2,10 @@ project('system4', 'c',
         meson_version: '>= 0.59',
         default_options : ['c_std=c11'])
 
-# SDL3 迁移试验：打开旧名兼容层（rename 类错误一次清零）
-add_project_arguments('-DSDL_ENABLE_OLD_NAMES', language : 'c')
+# SDL3 迁移过渡开关：先开旧名兼容层跑通；迁移批次验证后改为 false。
+if get_option('sdl_old_names')
+    add_project_arguments('-DSDL_ENABLE_OLD_NAMES', language : 'c')
+endif
 # [D329] SDL3 的 SDL.h 不再顺带包含 math/stdlib/ctype，统一在兼容头里补。
 add_project_arguments('-include', meson.current_source_dir() / 'src/sdl3_compat.h', language : 'c')
 add_project_arguments('-D_DEFAULT_SOURCE', language : 'c')
