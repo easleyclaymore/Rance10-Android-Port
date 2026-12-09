@@ -710,8 +710,13 @@ int main(int argc, char *argv[])
 	setvbuf(stdout, NULL, _IONBF, 0);
 	setenv("XSYS4_ACT_DBG", "1", 1);
 	setenv("XSYS4_PARTS_DUMP", "1", 1);
+	setenv("XSYS4_GL_DBG", "1", 1);
 #endif
 	sys_error_handler = error_handler;
+#ifdef __ANDROID__
+	if (!set_encoding("gbk"))
+		WARNING("Failed to set Android encoding to gbk");
+#endif
 
 	char *ainfile;
 	int err = AIN_SUCCESS;
