@@ -48,7 +48,7 @@
 ## 这一版的技术栈
 
 * 渲染 / 输入 / 音频 / 消息队列已从 SDL2 迁到 **SDL3**（`dependency('sdl3')`，
-  配合 `-DSDL_ENABLE_OLD_NAMES` 降低改写量）。上游仍是 SDL2。
+  默认使用标准 SDL3 名称；`sdl_old_names=true` 仅保留为旧名兼容 A/B 回退）。上游仍是 SDL2。
 * 音频采用 SDL3 的 **stream 模型**（回调式音频在 SDL3 被移除）。
 * 构建：Meson + Ninja，`--buildtype=release`。
 
