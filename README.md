@@ -248,7 +248,7 @@ python3 tools/gen-doc-numbers.py --check
 |---|---|
 | `main` | **唯一主线**：SDL3 后端 + 第一章推进，日常提交与推送都在这里 |
 | `sdl3` | 已并入 `main` 的等价指针，保留只为旧链接不失效 |
-| `rance10-native` | SDL2 时代的完整移植史，只读对照 |
+| `rance10-native` | SDL2 时代完整移植史，已并入 `main`，历史只读（无独立 worktree） |
 | `main-archive-20261119` | 切主线前的旧快照链存档，只读，可回滚 |
 | `upstream` | 上游基线，**只读参考**：不再合并（本分支已走到上游前面） |
 

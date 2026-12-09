@@ -33,8 +33,7 @@
 
 ## 3. 纪律（违反会污染整局判断）
 
-- 跑测**只在独立 Xvfb**（`:90+`，`tools/run/run-headless.sh`，自带 3G 上限），
-  禁止在真实桌面跑（会打断用户，历史上两次 OOM）。
+- 跑测默认独立 Xvfb（`:90+`，`tools/run/run-headless.sh`，自带 3G 上限）；2026-12-09 用户已口头授权可使用 VM 真实桌面观察跑测。真实桌面必须 `XSYS4_REAL_DISPLAY=1` + `XSYS4_FULLSCREEN=1`，截图必须用 `XSYS4_SHOT_DIR` + `engineshot`（不要用 import/x11grab 抓 GL 窗口）。
 - 判据用日志：`[inp] EndInput clicked=N` 的**部件号**、`[calltotal]`、
   `grep -c "act] loaded"`、`ERROR=0`；不看"我点了几次"。
   不要主动抓帧截图（截图对 AIN 语义与 HLL 补全基本无作用）。

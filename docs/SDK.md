@@ -84,7 +84,7 @@ key:Shift_L;wait:1000;click:650,683;wait:8000"
 ```sh
 RANCE10_LIVE_SEQ="wait:20000;click:646,738;wait:6000;click:960,540;wait:4000;\
 until:MessageWindow02:20000" \
-  xsystem4/tools/run/run-headless.sh ch1 120 /tmp/ch1.png
+  xsystem4-sdl3/tools/run/run-headless.sh ch1 120 /tmp/ch1.png
 ```
 
 - `click:646,738` = 标题「从头开始」/ Chapter1（EX 声明坐标，与 `STATUS` 坐标表同源）。
@@ -98,7 +98,7 @@ until:MessageWindow02:20000" \
 XSYS4_AUTO_MAP=1 \
 RANCE10_LIVE_SEQ="wait:26000;key:Shift_L;wait:600;click:995,373;wait:6000;\
 key:Shift_L;wait:500;click:853,471;wait:8000" \
-  xsystem4/tools/run/run-headless.sh ch1 78 /tmp/ch1.png
+  xsystem4-sdl3/tools/run/run-headless.sh ch1 78 /tmp/ch1.png
 ```
 
 - `click:995,373` → ハルマン区域（装载 `SceneQuestMap`/`QuestMapFrame`/`QuestInformationPanel`）
@@ -126,7 +126,7 @@ key:Shift_L;wait:500;click:853,471;wait:8000" \
 # 走硬件：复用本机桌面（会弹窗口、xdotool 会动真实鼠标）
 DISPLAY=:1 RANCE10_LIVE_ALLOW_DESKTOP=1 XSYS4_REAL_DISPLAY=1 \
   XSYS4_GL_DBG=1 XSYS4_FPS_DBG=1 \
-  xsystem4/tools/run/run-headless.sh tag 60 /tmp/tag.png
+  xsystem4-sdl3/tools/run/run-headless.sh tag 60 /tmp/tag.png
 ```
 
 两道闸必须同时满足：`XSYS4_REAL_DISPLAY=1`（跳 Xvfb）+

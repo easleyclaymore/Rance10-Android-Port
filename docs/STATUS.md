@@ -2,7 +2,7 @@
 
 把 System4 / AIN v12 的《ランス10》跑在 GNU/Linux 上。核心工作不是改游戏，而是补齐
 `xsystem4` 这个 C 解释器缺失的**字节码语义**与 **HLL 绑定**。
-代码 `Rance10_Port/xsystem4/`，游戏数据 `Rance10_Port/game/`。
+代码 `Rance10_Port/xsystem4-sdl3/`，游戏数据 `Rance10_Port/game/`。
 
 ---
 
@@ -59,9 +59,9 @@ WID=$(xwininfo -root -tree | awk 'tolower($0) ~ /xsystem4/{print $1; exit}')
 cd Rance10_Port
 # <tag> <秒> <截图路径>
 RANCE10_LIVE_SEQ="wait:16000;click:1819,1002;wait:7000" \
-  xsystem4/tools/run/run-headless.sh tag 85 /tmp/tag.png
+  xsystem4-sdl3/tools/run/run-headless.sh tag 85 /tmp/tag.png
 # 直接进第一章地图（跳过点标题）
-XSYS4_AUTO_MAP=1 xsystem4/tools/run/run-headless.sh map 60 /tmp/map.png
+XSYS4_AUTO_MAP=1 xsystem4-sdl3/tools/run/run-headless.sh map 60 /tmp/map.png
 ```
 
 `run-headless.sh` 自起独立 Xvfb（`:90..:120`）+ `MemoryMax=3G`；`run-live.sh` 拒绝在真实桌面运行。
@@ -91,7 +91,7 @@ Ctrl 快进是长剧情跑测唯一实用入口：`０２／ＳＴＡＲＴ`(321
 ```sh
 RANCE10_CLICK_SLEEP=0.3 XSYS4_AUTO_MAP=1 \
   RANCE10_LIVE_SEQ="wait:15000;keydown:Control_L;wait:60000;keyup:Control_L" \
-  xsystem4/tools/run/run-headless.sh ctrlskip 100 /tmp/ctrlskip.png
+  xsystem4-sdl3/tools/run/run-headless.sh ctrlskip 100 /tmp/ctrlskip.png
 ```
 
 `keydown:`/`keyup:` 必须成对（AIN 用 `key_is_down(VK_CONTROL)` 检测按住状态，短促 `key:` 无效）；
@@ -104,13 +104,13 @@ RANCE10_CLICK_SLEEP=0.3 XSYS4_AUTO_MAP=1 \
 
 ```sh
 cd Rance10_Port
-Rance10_Port/xsystem4/tools/bin/ain_at game/Rance10.ain findsym:Chapter1@Run   # 函数号/地址
-Rance10_Port/xsystem4/tools/bin/ain_at game/Rance10.ain fno:23612              # 反汇编 + 局部变量
-Rance10_Port/xsystem4/tools/bin/ain_at game/Rance10.ain atf:0x375098           # 地址属于谁
+Rance10_Port/xsystem4-sdl3/tools/bin/ain_at game/Rance10.ain findsym:Chapter1@Run   # 函数号/地址
+Rance10_Port/xsystem4-sdl3/tools/bin/ain_at game/Rance10.ain fno:23612              # 反汇编 + 局部变量
+Rance10_Port/xsystem4-sdl3/tools/bin/ain_at game/Rance10.ain atf:0x375098           # 地址属于谁
 tools/bin/ain_xref game/Rance10.ain call 23595           # 谁调了它
 tools/bin/gsave_dump logs/savedir/<tag>/GlobalSave.asd   # 存档能否读回
-Rance10_Port/xsystem4/tools/offline/alice.sh ain dump --function "X@Y" -o f.x game/Rance10.ain   # 带符号反汇编
-Rance10_Port/xsystem4/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex                        # EX 全字段
+Rance10_Port/xsystem4-sdl3/tools/offline/alice.sh ain dump --function "X@Y" -o f.x game/Rance10.ain   # 带符号反汇编
+Rance10_Port/xsystem4-sdl3/tools/offline/alice.sh ex dump -o x.x /tmp/a.pactex                        # EX 全字段
 ```
 
 `tools/offline/alice.sh` 是外部 alice-tools 的包装（自动补中文版必需的
