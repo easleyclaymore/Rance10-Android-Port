@@ -706,6 +706,10 @@ int main(int argc, char *argv[])
 	__android_log_print(ANDROID_LOG_INFO, "xsystem4", "main argc=%d argv0=%s", argc, argv && argv[0] ? argv[0] : "null");
 	freopen("/data/data/org.libsdl.app/files/xsys4.log", "w", stderr);
 	freopen("/data/data/org.libsdl.app/files/xsys4.out", "w", stdout);
+	setvbuf(stderr, NULL, _IONBF, 0);
+	setvbuf(stdout, NULL, _IONBF, 0);
+	setenv("XSYS4_ACT_DBG", "1", 1);
+	setenv("XSYS4_PARTS_DUMP", "1", 1);
 #endif
 	sys_error_handler = error_handler;
 
