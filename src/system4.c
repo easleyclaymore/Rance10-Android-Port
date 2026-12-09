@@ -21,6 +21,10 @@
 #include <math.h>
 #include <limits.h>
 
+#include <SDL3/SDL_main.h>
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
 #include "system4.h"
 #include "system4/ain.h"
 #include "system4/file.h"
@@ -698,6 +702,11 @@ static void error_handler(const char *msg)
 
 int main(int argc, char *argv[])
 {
+#ifdef __ANDROID__
+	__android_log_print(ANDROID_LOG_INFO, "xsystem4", "main argc=%d argv0=%s", argc, argv && argv[0] ? argv[0] : "null");
+	freopen("/data/data/org.libsdl.app/files/xsys4.log", "w", stderr);
+	freopen("/data/data/org.libsdl.app/files/xsys4.out", "w", stdout);
+#endif
 	sys_error_handler = error_handler;
 
 	char *ainfile;
@@ -872,6 +881,10 @@ int main(int argc, char *argv[])
 	argc -= optind;
 	argv += optind;
 
+#ifdef __ANDROID__
+	if (!config_init_with_dir(xsys4_data_dir()))
+		usage_error("Failed to find game in '%s'", xsys4_data_dir());
+#else
 	if (argc < 1) {
 		if (!config_init_with_dir(".")) {
 			if (!config_init_with_dir(".."))
@@ -890,6 +903,7 @@ int main(int argc, char *argv[])
 	} else {
 		usage_error("Can't initialize game with argument '%s'", argv[0]);
 	}
+#endif
 	ainfile = gamedir_path_icase(config.ain_filename);
 	if (!ainfile)
 		ERROR("AIN file not found: %s", display_sjis0(config.ain_filename));

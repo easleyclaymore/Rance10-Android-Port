@@ -50,13 +50,13 @@ static void msgskip_save(void)
 }
 
 #ifdef __ANDROID__
-static int msgskip_event_handler(possibly_unused void *user_data, SDL_Event *e) {
+static bool msgskip_event_handler(possibly_unused void *user_data, SDL_Event *e) {
 	switch (e->type) {
-	case SDL_APP_WILLENTERBACKGROUND:
+	case SDL_EVENT_WILL_ENTER_BACKGROUND:
 		msgskip_save();
 		break;
 	}
-	return 0;
+	return false;
 }
 #endif
 
