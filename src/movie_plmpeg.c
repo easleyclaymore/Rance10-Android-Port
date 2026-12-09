@@ -34,7 +34,7 @@ static Shader movie_shader;
 
 struct movie_context {
 	plm_t *plm;
-	SDL_mutex *decoder_mutex;
+	SDL_Mutex *decoder_mutex;
 
 	plm_frame_t *pending_video_frame;
 	GLuint textures[3];  // Y, Cb, Cr
@@ -47,7 +47,7 @@ struct movie_context {
 	// （也就是让视频跟着音频走）。
 	double stream_time;  // in seconds
 	uint32_t wall_time_ms;
-	SDL_mutex *timer_mutex;
+	SDL_Mutex *timer_mutex;
 };
 
 static int audio_callback(sts_mixer_sample_t *sample, void *data)
