@@ -2202,20 +2202,6 @@ bool activity_read(struct string *name, struct string *file)
 		}
 	}
 
-	/* [D598] 战斗 UI 装载后，ReplayMemoDialog 的旧层不能继续盖在
-	 * 战斗上面。只释放这个旧对话框，不动战斗活动。 */
-	if (file->text && strstr(file->text, "Game/Battle/Info/BattleInfoView")) {
-		struct activity *a = activity_list;
-		while (a) {
-			struct activity *next = a->next;
-			if (a->name && strstr(a->name, "Game/Component/ReplayMemoDialog")) {
-				NOTICE("[act] D598 release stale '%s'", a->name);
-				activity_release_ex(a->name, NULL);
-			}
-			a = next;
-		}
-	}
-
 	int id = -1;
 	/* basename 匹配（见 activity_is_exist_file 注释）：扩展名与路径分隔符
 	 * 差异都由它吸收；实例号歧义由 IsExistActivity 的 ':' 守卫挡住。 */
