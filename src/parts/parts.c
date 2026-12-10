@@ -224,6 +224,11 @@ static void pe_pending_di_apply(struct parts *parts)
 
 struct parts *parts_get(int parts_no)
 {
+	if (getenv("XSYS4_PARTS_GET_LOG")) {
+		static int n;
+		if (n++ < 100)
+			NOTICE("[pget] no=%d exists=%d", parts_no, parts_try_get(parts_no) != NULL);
+	}
 	struct ht_slot *slot = ht_put_int(parts_table, parts_no, NULL);
 	if (slot->value)
 		return slot->value;

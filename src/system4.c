@@ -714,6 +714,7 @@ int main(int argc, char *argv[])
 	setenv("XSYS4_SWAP_LOG", "1", 1);
 	setenv("XSYS4_RENDER_LOG", "1", 1);
 	setenv("XSYS4_SCENE_LOG", "1", 1);
+	setenv("XSYS4_PARTS_GET_LOG", "1", 1);
 	setenv("XSYS4_DUMP_FRAME", "/data/data/org.libsdl.app/files/frames", 1);
 	setenv("XSYS4_DUMP_EVERY", "30", 1);
 #endif
