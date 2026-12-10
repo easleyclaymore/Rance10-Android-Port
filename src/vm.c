@@ -2924,7 +2924,12 @@ static void vm_dbg_abtn(void)
 void vm_pump_auto_battle_start(void)
 {
 	const char *e = getenv("XSYS4_AUTO_BATTLE_START");
-	if (!e || auto_battle_page <= 0)
+	if (!e)
+		return;
+	static int seen;
+	if (seen++ < 5)
+		NOTICE("[abs] tick page=%d want=%s", auto_battle_page, e);
+	if (auto_battle_page <= 0)
 		return;
 	static int want = -1, done, frames;
 	if (want < 0)
