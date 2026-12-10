@@ -2919,6 +2919,25 @@ static void vm_dbg_abtn(void)
  *
  * `SceneBattle` 实例页号在任一 `SceneBattle@*` 方法被调用时记下
  * （结构体号 732，见 `[dump] this=... struct=732`）。 */
+/* [D608] XSYS4_AUTO_BATTLE_START=<frames>：SceneBattle 页号已知后，
+ * 到点直接调 SceneBattle@StartRound(24883)，用于推进第一回合。 */
+void vm_pump_auto_battle_start(void)
+{
+	const char *e = getenv("XSYS4_AUTO_BATTLE_START");
+	if (!e || auto_battle_page <= 0)
+		return;
+	static int want = -1, done, frames;
+	if (want < 0)
+		want = *e ? atoi(e) : 300;
+	if (done)
+		return;
+	if (++frames < want)
+		return;
+	done = 1;
+	NOTICE("[abs] force SceneBattle@StartRound(page=%d)", auto_battle_page);
+	vm_call(24883, auto_battle_page);
+}
+
 void vm_pump_auto_battle_end(void)
 {
 	const char *e = getenv("XSYS4_AUTO_BATTLE_END");
@@ -7979,6 +7998,7 @@ void vm_frame_pump(void)
 	vm_pump_uc_fire();
 	vm_pump_activity_step(now);
 	vm_pump_auto_battle_end();
+	vm_pump_auto_battle_start();
 	vm_pump_auto_call();
 	vm_pump_auto_call_tick();
 	vm_pump_widget_selftest();
