@@ -279,7 +279,11 @@ static void *heap_item_to_rsave(int i)
 	case DELEGATE_PAGE:
 		return delegate_page_to_rsave(page, i);
 	default:
-		ERROR("unsupported type %d", page->type);
+		/* Android/复原路径可能遇到未初始化的堆槽；写 null 比弹错误框
+		 * 终止序章更安全，后续存档字段由调用方按 null 处理。 */
+		WARNING("unsupported heap page type %d at slot %d; writing null",
+		        page->type, i);
+		return rsave_null;
 	}
 }
 

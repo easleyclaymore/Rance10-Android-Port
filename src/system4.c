@@ -715,6 +715,7 @@ int main(int argc, char *argv[])
 	setenv("XSYS4_RENDER_LOG", "1", 1);
 	setenv("XSYS4_SCENE_LOG", "1", 1);
 	setenv("XSYS4_PARTS_GET_LOG", "1", 1);
+	setenv("XSYS4_AUTO_CLICK", "1000:1015,830", 1);
 	setenv("XSYS4_DUMP_FRAME", "/data/data/org.libsdl.app/files/frames", 1);
 	setenv("XSYS4_DUMP_EVERY", "30", 1);
 #endif
@@ -952,6 +953,10 @@ int main(int argc, char *argv[])
 	 * 非法路径（MsgSkip.asd 的 fopen 失败会直接弹错误框）。 */
 	free(config.save_dir);
 	config.save_dir = strdup("/data/data/org.libsdl.app/files/save");
+	/* Android 没有 fontconfig；直接用系统 CJK 字体，避免 VL-Gothic
+	 * 缺少简体中文导致标题/对话出现方框。 */
+	config.font_paths[FONT_GOTHIC] = strdup("/system/fonts/NotoSansCJK-Regular.ttc");
+	config.font_paths[FONT_MINCHO] = strdup("/system/fonts/NotoSansCJK-Regular.ttc");
 #else
 	if (!config.save_dir)
 		config.save_dir = get_save_path(ini_save_folder);
