@@ -1988,6 +1988,13 @@ struct activity_part *activity_find_parts(struct activity *act, const char *part
 int activity_find_parts_no(struct activity *act, const char *parts_name)
 {
 	struct activity_part *p = activity_find_parts(act, parts_name);
+	/* [D609] 部分活动的嵌套子件（如 SkillPanelButton/ButtonParty/PartyRound）
+	 * 不在 AIN 传入的活动实例 flat 表中；按名字全局回退，避免 AIN 把
+	 * 已存在的子件误判为 0。仅按唯一名字匹配。 */
+	if (!p && parts_name) {
+		for (struct activity *a = activity_list; a && !p; a = a->next)
+			p = activity_find_parts(a, parts_name);
+	}
 	/* [D546] 底层探针：**所有**按名查部件的路径都经过这里
 	 * （`GetActivityPartsNumber` 只是其中一条，`CActivityWrap@CompParts`
 	 * 走另一条）。上层 `[pe-act]` 日志漏掉的那些查询，靠这条补全。
