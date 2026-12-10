@@ -946,8 +946,15 @@ int main(int argc, char *argv[])
 		free(config.save_dir);
 		config.save_dir = strdup(savedir);
 	}
+#ifdef __ANDROID__
+	/* Android 优先使用应用私有存档目录，避免由游戏名解析出带空格的
+	 * 非法路径（MsgSkip.asd 的 fopen 失败会直接弹错误框）。 */
+	free(config.save_dir);
+	config.save_dir = strdup("/data/data/org.libsdl.app/files/save");
+#else
 	if (!config.save_dir)
 		config.save_dir = get_save_path(ini_save_folder);
+#endif
 	NOTICE("[savepath] save_dir='%s' game_name_sjis_hex=%s gbk=%d",
 	       config.save_dir, display_sjis0(config.game_name), (int)use_gbk);
 	free(ini_save_folder);
