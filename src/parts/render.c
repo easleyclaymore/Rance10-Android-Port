@@ -1368,6 +1368,16 @@ static void parts_render_flash(struct parts *parts, struct parts_flash *f)
 
 void parts_render(struct parts *parts)
 {
+	if (getenv("XSYS4_RENDER_LOG")) {
+		static int n;
+		if (n++ < 40)
+			NOTICE("[prender] no=%d type=%d vis=%d w=%d h=%d tex=%u",
+			       parts->no, parts->states[parts->state].type,
+			       parts_is_visible(parts) ? 1 : 0,
+			       parts->states[parts->state].common.w,
+			       parts->states[parts->state].common.h,
+			       parts->states[parts->state].common.texture.handle);
+	}
 	/* [D217 诊断] 消息窗口底板 CG 是 1920x330 / 1920x417 的部件。
 	 * XSYS4_MSGWIN_FRAME_DBG=1 时打印它有没有被 parts_render 调用、
 	 * origin_offset 与各项准入；用来区分「没到渲染」与「画了看不见」。 */
