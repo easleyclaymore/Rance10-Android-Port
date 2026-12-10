@@ -37,6 +37,8 @@ static Texture wp = {0};
 
 void scene_register_sprite(struct sprite *sp)
 {
+	if (getenv("XSYS4_SCENE_LOG"))
+		NOTICE("[scene] register id=%d z=%d in=%d", sp->id, sp->z, sp->in_scene ? 1 : 0);
 	if (sp->in_scene)
 		return;
 
@@ -73,6 +75,13 @@ void scene_unregister_sprite(struct sprite *sp)
 
 void scene_render(void)
 {
+	if (getenv("XSYS4_SCENE_LOG")) {
+		int n = 0;
+		struct sprite *q;
+		TAILQ_FOREACH(q, &sprite_list, entry) n++;
+		static int c;
+		if (c++ < 20) NOTICE("[scene] render sprites=%d", n);
+	}
 	/* [D517k] Vulkan 后端：整帧由 gfx_vk 负责（GL 的 gfx 绘制全部跳过，
 	 * 因为没有 GL context）。当前只画 3D 预览 + 清屏色 —— 2D 的迁移
 	 * 见 docs/RENDER-BACKEND.md 的分期。 */
